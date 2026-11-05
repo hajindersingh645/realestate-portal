@@ -1,9 +1,8 @@
-import { api, Button, FormError } from '@hanu/web-kit';
+import { api, Button, FormError, PrivatePhoto } from '@hanu/web-kit';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { LISTINGS_KEY, listingUrl, useListingMedia, type ListingMedia } from './listings-api';
-import { PrivatePhoto } from './PrivatePhoto';
 
 export interface MediaManagerProps {
   listingId: string;

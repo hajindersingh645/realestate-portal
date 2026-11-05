@@ -15,5 +15,8 @@ export const PATHS = {
   professional: (id: string): string => `/professionals/${id}`,
   requirements: '/requirements',
   requirement: (id: string): string => `/requirements/${id}`,
+  listings: '/listings',
+  listing: (id: string): string => `/listings/${id}`,
+  listingFlags: '/listings/flags',
   content: '/content',
 } as const;

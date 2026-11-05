@@ -3,6 +3,9 @@ import { Route, Routes } from 'react-router';
 import { ContentPage } from './content/ContentPage';
 import { ProfessionalDetailPage } from './professionals/ProfessionalDetailPage';
 import { ProfessionalsPage } from './professionals/ProfessionalsPage';
+import { ListingDetailPage } from './listings/ListingDetailPage';
+import { ListingFlagsPage } from './listings/ListingFlagsPage';
+import { ListingsPage } from './listings/ListingsPage';
 import { RequirementDetailPage } from './requirements/RequirementDetailPage';
 import { RequirementsPage } from './requirements/RequirementsPage';
 import { AuditLogPage } from './access/audit/AuditLogPage';
@@ -40,6 +43,9 @@ export function AppRoutes() {
           <Route path="/professionals/:id" element={<ProfessionalDetailPage />} />
           <Route path={PATHS.requirements} element={<RequirementsPage />} />
           <Route path="/requirements/:id" element={<RequirementDetailPage />} />
+          <Route path={PATHS.listings} element={<ListingsPage />} />
+          <Route path={PATHS.listingFlags} element={<ListingFlagsPage />} />
+          <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path={PATHS.content} element={<ContentPage />} />
         </Route>
       </Route>

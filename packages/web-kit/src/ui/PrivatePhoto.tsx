@@ -1,4 +1,4 @@
-import { apiBlob } from '@hanu/web-kit';
+import { apiBlob } from '../api/client';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 

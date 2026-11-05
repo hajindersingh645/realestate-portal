@@ -46,3 +46,16 @@ test('GET /internal/users/:id, with an id that is not a UUID, returns 400', asyn
   expect(res.statusCode).toBe(400);
   expect(vi.mocked(service.getUserForService)).not.toHaveBeenCalled();
 });
+
+test('GET /internal/users, with a list of ids, passes them to lookupUsers and returns the rows', async () => {
+  vi.mocked(service.lookupUsers).mockResolvedValue([
+    { id: ID, name: 'Asha', phone: '+919815012345' },
+  ]);
+  const { app } = buildTestApp();
+
+  const res = await app.inject({ method: 'GET', url: `/internal/users?ids=${ID},${ID}` });
+
+  expect(res.statusCode).toBe(200);
+  expect(res.json()).toEqual({ data: [{ id: ID, name: 'Asha', phone: '+919815012345' }] });
+  expect(vi.mocked(service.lookupUsers).mock.calls[0]?.[1]).toEqual([ID, ID]);
+});

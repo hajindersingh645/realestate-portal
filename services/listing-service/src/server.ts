@@ -7,8 +7,9 @@ import { createListingOrm } from './orm.js';
 
 const orm = await createListingOrm(config.databaseUrl, config.dbSchema);
 // Containers exist before the first upload; the public one serves live listing photos.
-await createBlobStore(config.blob).ensureContainers();
-const app = buildApp({ orm, config });
+const blob = createBlobStore(config.blob);
+await blob.ensureContainers();
+const app = buildApp({ orm, config, blob });
 
 let stopping = false;
 const connection = await connectRabbit(config.rabbitmqUrl, (reason) => {
@@ -20,7 +21,8 @@ const connection = await connectRabbit(config.rabbitmqUrl, (reason) => {
   process.exit(1);
 });
 await assertExchanges(connection, [EXCHANGES.listing, EXCHANGES.identity]);
-const messaging = startMessaging({
+const messaging = await startMessaging({
+  blob,
   orm,
   connection,
   onError: (error) => {

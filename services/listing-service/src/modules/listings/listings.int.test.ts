@@ -52,6 +52,16 @@ afterAll(async () => {
 const create = (seller: Seller, overrides = {}) =>
   createListing(orm.em.fork(), seller, actor(seller.userId), deps, listingInput(overrides));
 
+/** A photo row, enough for submit (uploads themselves are tested in media). */
+async function withPhoto(listingId: string): Promise<void> {
+  await sql(
+    orm.em.fork(),
+    `insert into listing_media (id, listing_id, kind, blob_name, content_type, bytes, created_at)
+     values (gen_random_uuid(), ?, 'photo', 'x', 'image/jpeg', 1, now())`,
+    [listingId],
+  );
+}
+
 test('createListing, for an approved professional, saves a draft with slug, normalised area and dedupe hash', async () => {
   const seller = pro();
 
@@ -97,6 +107,7 @@ test.each([
 test('submit then edit, for a live listing, sends it back to review and records each step', async () => {
   const seller = owner();
   const { id } = await create(seller);
+  await withPhoto(id);
   await submitListing(orm.em.fork(), seller, actor(seller.userId), id);
   await sql(
     orm.em.fork(),
@@ -130,6 +141,7 @@ test('submit then edit, for a live listing, sends it back to review and records 
 test('submit and delete, for a listing already under review, return 409; for another seller, 404', async () => {
   const seller = owner();
   const { id } = await create(seller);
+  await withPhoto(id);
   await submitListing(orm.em.fork(), seller, actor(seller.userId), id);
 
   await expect(submitListing(orm.em.fork(), seller, actor(), id)).rejects.toBeInstanceOf(
@@ -146,4 +158,13 @@ test('deleteListing, for a draft, hides it from the seller', async () => {
   await deleteListing(orm.em.fork(), seller, id);
 
   expect((await listMyListings(orm.em.fork(), seller, undefined)).data).toEqual([]);
+});
+
+test('submitListing, for a draft without a photo, returns 409 asking for one', async () => {
+  const seller = owner();
+  const { id } = await create(seller);
+
+  await expect(submitListing(orm.em.fork(), seller, actor(), id)).rejects.toThrow(
+    /at least one photo/,
+  );
 });

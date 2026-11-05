@@ -1,4 +1,4 @@
-import type { Orm } from '@hanu/service-kit';
+import type { BlobStore, Orm } from '@hanu/service-kit';
 import { createTestKeys, signTestToken } from '@hanu/service-kit/testing';
 import { buildApp } from '../app.js';
 import type { ListingConfig } from '../load-config.js';
@@ -24,5 +24,6 @@ export async function testApp(perms: string[] = [], claims: Record<string, unkno
   const em = { transactional: (fn: (tx: unknown) => unknown) => fn({}) };
   const orm = { em: { fork: () => em } } as unknown as Orm;
   const token = await signTestToken(keys.privateKey, { sub: 'u1', perms, ...claims });
-  return { app: buildApp({ orm, config }), headers: { authorization: `Bearer ${token}` } };
+  const blob = {} as BlobStore; // route tests mock the services that use it
+  return { app: buildApp({ orm, config, blob }), headers: { authorization: `Bearer ${token}` } };
 }

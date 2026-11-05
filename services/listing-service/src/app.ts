@@ -1,9 +1,17 @@
-import { createApp, registerAuth, sql, type App, type Orm } from '@hanu/service-kit';
+import {
+  createApp,
+  registerAuth,
+  sql,
+  type App,
+  type BlobStore,
+  type Orm,
+} from '@hanu/service-kit';
 import type { ListingConfig } from './load-config.js';
 import { registerListingRoutes } from './modules/listings/index.js';
+import { registerMediaRoutes } from './modules/media/index.js';
 
 /** Health, readiness and the listing routes, one module at a time. */
-export function buildApp(deps: { orm: Orm; config: ListingConfig }): App {
+export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStore }): App {
   const app = createApp({
     serviceName: deps.config.serviceName,
     logLevel: deps.config.logLevel,
@@ -21,6 +29,11 @@ export function buildApp(deps: { orm: Orm; config: ListingConfig }): App {
       catalogUrl: deps.config.catalogInternalUrl,
       areaBaseUnit: deps.config.platform.areaBaseUnit,
     },
+  });
+  registerMediaRoutes(app, {
+    orm: deps.orm,
+    serviceName: deps.config.serviceName,
+    blob: deps.blob,
   });
   return app;
 }

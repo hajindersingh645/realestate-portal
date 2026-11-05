@@ -16,6 +16,7 @@ import {
 } from '@hanu/service-kit';
 import { createHash, randomUUID } from 'node:crypto';
 import { Value } from 'typebox/value';
+import { flagDuplicates } from '../media/media.service.js';
 import { ATTRIBUTES, type ListingInput, type MyListing } from './listings.schemas.js';
 
 const PAGE = 50;
@@ -274,7 +275,7 @@ async function notEditable(em: Em, seller: Seller, id: string): Promise<never> {
   throw new ConflictError(`A ${current.status} listing cannot be changed now`);
 }
 
-/** Draft or rejected → staff review. */
+/** Draft or rejected, with at least one photo → staff review, then a duplicate check. */
 export async function submitListing(
   em: Em,
   seller: Seller,
@@ -290,11 +291,20 @@ export async function submitListing(
         from listings old
        where l.id = old.id and l.id = ? and ${where} and l.deleted_at is null
          and l.status in ('draft', 'rejected')
+         and exists (select 1 from listing_media m where m.listing_id = l.id and m.kind = 'photo')
        returning old.status as from`,
       [id, ...params],
     );
-    if (row === undefined) await notEditable(tx, seller, id);
-    else await recordTransition(tx, actor, id, row.from, 'pending_review');
+    if (row === undefined) {
+      const current = await getMyListing(tx, seller, id);
+      if (current.status === 'draft' || current.status === 'rejected') {
+        throw new ConflictError('Add at least one photo before sending it for review');
+      }
+      await notEditable(tx, seller, id);
+    } else {
+      await recordTransition(tx, actor, id, row.from, 'pending_review');
+      await flagDuplicates(tx, id);
+    }
   });
   return await getMyListing(em, seller, id);
 }

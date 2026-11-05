@@ -19,6 +19,8 @@ export const ROUTING_KEYS = {
   requirementApproved: 'requirement.approved',
   requirementRejected: 'requirement.rejected',
   listingMediaUploaded: 'media.uploaded',
+  listingApproved: 'listing.approved',
+  listingRejected: 'listing.rejected',
   /** Published on each producing service's own exchange. */
   auditRecorded: 'audit.recorded',
 } as const;

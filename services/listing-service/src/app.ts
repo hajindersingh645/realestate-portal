@@ -9,6 +9,7 @@ import {
 import type { ListingConfig } from './load-config.js';
 import { registerListingRoutes } from './modules/listings/index.js';
 import { registerMediaRoutes } from './modules/media/index.js';
+import { registerModerationRoutes } from './modules/moderation/index.js';
 
 /** Health, readiness and the listing routes, one module at a time. */
 export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStore }): App {
@@ -31,6 +32,11 @@ export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStor
     },
   });
   registerMediaRoutes(app, {
+    orm: deps.orm,
+    serviceName: deps.config.serviceName,
+    blob: deps.blob,
+  });
+  registerModerationRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,
     blob: deps.blob,

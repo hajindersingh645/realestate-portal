@@ -45,18 +45,22 @@ export async function bootstrapSession(): Promise<void> {
 export interface ApiInit {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** Sent as the raw body with its own type (image uploads), instead of JSON. */
+  file?: Blob;
 }
 
 async function send(path: string, init: ApiInit): Promise<Response> {
   const bearer = useSession.getState().accessToken;
   const headers: Record<string, string> = {};
   if (bearer !== null) headers.authorization = `Bearer ${bearer}`;
-  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  if (init.file !== undefined) headers['content-type'] = init.file.type;
+  else if (init.body !== undefined) headers['content-type'] = 'application/json';
+  const body = init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body));
   return await fetch(url(path), {
     method: init.method ?? 'GET',
     headers,
     credentials: 'include',
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    ...(body === undefined ? {} : { body }),
   });
 }
 
@@ -65,13 +69,23 @@ async function send(path: string, init: ApiInit): Promise<Response> {
  * `/auth/*` calls are excluded: there a 401 means a wrong password or code, not an old token.
  */
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const response = await call(path, init);
+  // 202 and 204 answers may have no body at all (e.g. `/auth/otp`).
+  const text = await response.text();
+  return (text === '' ? undefined : JSON.parse(text)) as T;
+}
+
+async function call(path: string, init: ApiInit): Promise<Response> {
   let response = await send(path, init);
   if (response.status === 401 && !path.startsWith('/auth/')) {
     if (await refresh()) response = await send(path, init);
     if (response.status === 401) useSession.getState().signOut();
   }
   if (!response.ok) throw await toApiError(response);
-  // 202 and 204 answers may have no body at all (e.g. `/auth/otp`).
-  const text = await response.text();
-  return (text === '' ? undefined : JSON.parse(text)) as T;
+  return response;
+}
+
+/** A signed-in download, such as a private photo an `<img>` cannot fetch with the token. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return await (await call(path, {})).blob();
 }

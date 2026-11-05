@@ -1,12 +1,14 @@
 import { useSession } from '@hanu/web-kit';
 import { fakeToken, http, HttpResponse, server, TEST_USER } from '@hanu/web-kit/testing';
 import type { MyAccount } from '../professional/account-api';
+import type { MyListing } from '../listings/listings-api';
 import type { MyRequirement } from '../requirements/requirements-api';
 
 export const MOHALI = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c01';
 export const SECTOR_70 = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c02';
 export const FLAT = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c04';
 export const REQ_ID = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c05';
+export const LISTING_ID = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c06';
 export const NOTICE_ID = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c09';
 
 const location = (id: string, type: string, parentId: string | null, name: string) => ({
@@ -48,6 +50,24 @@ export const REFERENCE = {
       isActive: true,
       sort: 0,
     },
+    {
+      id: 'l2',
+      group: 'area_unit',
+      code: 'sqft',
+      label: 'sq ft',
+      meta: null,
+      isActive: true,
+      sort: 0,
+    },
+    {
+      id: 'l3',
+      group: 'amenity',
+      code: 'lift',
+      label: 'Lift',
+      meta: null,
+      isActive: true,
+      sort: 0,
+    },
   ],
   unitConversions: [],
   notices: {
@@ -70,6 +90,7 @@ export function account(overrides: Partial<MyAccount> = {}): MyAccount {
     experienceYears: 8,
     specialisations: ['Plots'],
     licenseNumber: null,
+    logoUrl: null,
     status: 'pending',
     areas: [{ locationId: SECTOR_70, cityId: MOHALI }],
     rejectReason: null,
@@ -79,7 +100,10 @@ export function account(overrides: Partial<MyAccount> = {}): MyAccount {
 }
 
 /** Signs in with `perms` and answers `/users/me` and `/catalog/reference`. */
-export function signedIn(perms: string[], registeredAs: 'buyer' | 'professional' | 'staff') {
+export function signedIn(
+  perms: string[],
+  registeredAs: 'buyer' | 'owner' | 'professional' | 'staff',
+) {
   useSession.getState().signIn({ accessToken: fakeToken(perms), user: TEST_USER });
   server.use(
     http.get('/api/v1/users/me', () =>
@@ -119,6 +143,35 @@ export function requirement(overrides: Partial<MyRequirement> = {}): MyRequireme
     expiresAt: '2027-01-04T10:00:00.000Z',
     rejectReason: null,
     createdAt: '2026-11-05T09:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function listing(overrides: Partial<MyListing> = {}): MyListing {
+  return {
+    id: LISTING_ID,
+    status: 'draft',
+    purpose: 'sale',
+    propertyTypeId: FLAT,
+    title: '3 BHK flat in Sector 70',
+    slug: '3-bhk-flat-in-sector-70-7f1f7f0e',
+    description: 'Sunny corner flat on the 4th floor, near the market and the park.',
+    price: '8500000000',
+    priceNegotiable: false,
+    cityId: MOHALI,
+    localityId: SECTOR_70,
+    projectName: null,
+    address: null,
+    bedrooms: 3,
+    areaValue: '1650',
+    areaUnit: 'sqft',
+    attributes: { floor: 4, lift: true },
+    amenities: ['lift'],
+    projectLicenseNumber: null,
+    publishedAt: null,
+    expiresAt: null,
+    rejectReason: null,
+    createdAt: '2026-11-05T10:00:00.000000Z',
     ...overrides,
   };
 }

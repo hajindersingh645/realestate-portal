@@ -1,5 +1,13 @@
 import { useSession } from '@hanu/web-kit';
-import { BriefcaseBusiness, ClipboardList, Inbox, UserRound, type LucideIcon } from 'lucide-react';
+import {
+  BriefcaseBusiness,
+  ClipboardList,
+  House,
+  Inbox,
+  MessageSquare,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMe } from '../api';
 import { PATHS } from '../paths';
 
@@ -11,7 +19,7 @@ export interface Module {
   visible: (user: { perms: string[]; registeredAs: string | undefined }) => boolean;
 }
 
-/** Every module of the dashboard. Phase 3B adds Listings here. */
+/** Every module of the dashboard. */
 const MODULES: Module[] = [
   { label: 'My profile', path: PATHS.me, icon: UserRound, visible: () => true },
   {
@@ -33,6 +41,18 @@ const MODULES: Module[] = [
     path: PATHS.myLeads,
     icon: Inbox,
     visible: ({ perms }) => perms.includes('lead.unlock'),
+  },
+  {
+    label: 'My listings',
+    path: PATHS.listings,
+    icon: House,
+    visible: ({ perms }) => perms.includes('listing.manage_own'),
+  },
+  {
+    label: 'Enquiries',
+    path: PATHS.enquiries,
+    icon: MessageSquare,
+    visible: ({ perms }) => perms.includes('listing.manage_own'),
   },
 ];
 

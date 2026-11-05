@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useMe } from '../api';
 import { ACCOUNT_KEY, useMyAccount, type AccountBody, type MyAccount } from './account-api';
 import { ProfileForm } from './ProfileForm';
+import { LogoUploader } from './LogoUploader';
 import { StatusBanner } from './StatusBanner';
 
 /** Create the profile, or see its status and edit it. Suspended and banned profiles are frozen. */
@@ -80,6 +81,7 @@ export function ProfessionalPage() {
           resubmit.mutate();
         }}
       />
+      {editable ? <LogoUploader account={current} /> : null}
       {editable ? (
         <ProfileForm
           key={current.status}

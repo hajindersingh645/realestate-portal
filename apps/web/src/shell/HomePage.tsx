@@ -5,7 +5,10 @@ import { useMe } from '../api';
 import { PATHS } from '../paths';
 import { useMyAccount } from '../professional/account-api';
 
-/** No home screen of its own: professionals go to their profile, buyers to their requirements. */
+/**
+ * No home screen of its own: professionals go to their profile, buyers to their requirements,
+ * owners to their listings.
+ */
 export function HomePage() {
   const me = useMe();
   const perms = useSession((s) => s.perms);
@@ -17,10 +20,13 @@ export function HomePage() {
     me.data?.registeredAs === 'professional' ||
     (account.data !== null && account.data !== undefined);
   const buyer = perms.includes('requirement.manage_own');
-  return (
-    <Navigate
-      to={professional ? PATHS.professional : buyer ? PATHS.requirements : PATHS.me}
-      replace
-    />
-  );
+  const owner = me.data?.registeredAs === 'owner';
+  const to = professional
+    ? PATHS.professional
+    : buyer
+      ? PATHS.requirements
+      : owner
+        ? PATHS.listings
+        : PATHS.me;
+  return <Navigate to={to} replace />;
 }

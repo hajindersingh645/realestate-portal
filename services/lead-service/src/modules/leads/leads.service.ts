@@ -14,7 +14,7 @@ import {
   type Actor,
   type Em,
 } from '@hanu/service-kit';
-import { findContactDetails } from '../requirements/index.js';
+import { findContactDetails } from '@hanu/service-kit';
 
 const PAGE = 50;
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;

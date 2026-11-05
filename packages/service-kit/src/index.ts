@@ -14,3 +14,4 @@ export * from './internal-http.js';
 export * from './cursor.js';
 export * from './settings.js';
 export * from './blob.js';
+export * from './contact-check.js';

@@ -14,7 +14,9 @@ export const LoginBody = Type.Object(
     consent: Type.Optional(Type.Boolean()),
     noticeBlockId: Type.Optional(Type.String({ format: 'uuid' })),
     /** Staff are never created here: they come from the admin panel. */
-    registeredAs: Type.Optional(Type.Union([Type.Literal('buyer'), Type.Literal('professional')])),
+    registeredAs: Type.Optional(
+      Type.Union([Type.Literal('buyer'), Type.Literal('owner'), Type.Literal('professional')]),
+    ),
   },
   { additionalProperties: false },
 );

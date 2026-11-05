@@ -36,7 +36,7 @@ export interface SignupDetails {
   consent?: boolean;
   /** The `signup.data_notice` version (catalog content block) the user was shown. */
   noticeBlockId?: string;
-  registeredAs?: 'buyer' | 'professional';
+  registeredAs?: 'buyer' | 'owner' | 'professional';
 }
 
 export class SignupDetailsRequiredError extends AppError {
@@ -112,11 +112,11 @@ async function signUp(
     { unique: 'This number is already registered' },
   );
   // A professional's role comes from their account (created next), not from user_roles.
-  if (registeredAs === 'buyer') {
+  if (registeredAs !== 'professional') {
     await sql(
       em,
-      `insert into user_roles (user_id, role_id, granted_at) select ?, id, now() from roles where key = 'buyer'`,
-      [id],
+      `insert into user_roles (user_id, role_id, granted_at) select ?, id, now() from roles where key = ?`,
+      [id, registeredAs],
     );
   }
   const payload: UserContactPayload = { userId: id, name, phone, email: null };

@@ -85,6 +85,7 @@ test('the system roles, after migrating, are seeded with their starting permissi
     ['agent', 9],
     ['buyer', 6],
     ['consultant', 9],
+    ['owner', 2],
     // super_admin holds every key (the permission sync grants new ones).
     ['super_admin', PERMISSIONS.length],
   ]);

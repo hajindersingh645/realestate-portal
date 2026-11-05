@@ -68,6 +68,20 @@ test('SignInPage, for a new number signing up as a professional, sends the name,
   });
 });
 
+test('SignInPage, for a new number signing up as an owner, sends the owner side', async () => {
+  const logins = authServer(false);
+  renderApp('/sign-in');
+
+  const user = await phoneAndCode();
+  await user.type(await screen.findByLabelText('Your name'), 'Gurpreet');
+  await user.click(screen.getByLabelText("I'm selling or renting out my own property"));
+  await user.click(screen.getByLabelText('I have read and agree to this notice'));
+  await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+  await screen.findByRole('navigation', { name: 'Main' });
+  expect(logins.at(-1)).toMatchObject({ name: 'Gurpreet', registeredAs: 'owner' });
+});
+
 test('SignInPage, for a new number without ticking the notice, does not send', async () => {
   const logins = authServer(false);
   renderApp('/sign-in');

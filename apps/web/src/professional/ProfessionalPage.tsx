@@ -43,7 +43,7 @@ export function ProfessionalPage() {
         <p className="max-w-2xl text-sm text-zinc-600">
           {side === 'staff'
             ? "Staff accounts can't have a professional profile, so no one reviews their own."
-            : `This number is registered as a ${side}, and one number stays on one side.`}{' '}
+            : `This number is registered as ${side === 'owner' ? 'an owner' : `a ${side}`}, and one number stays on one side.`}{' '}
           To work as an agent too, sign up here with a different mobile number.
         </p>
       </div>

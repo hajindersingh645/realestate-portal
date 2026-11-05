@@ -18,7 +18,7 @@ const connection = await connectRabbit(config.rabbitmqUrl, (reason) => {
   );
   process.exit(1);
 });
-await assertExchanges(connection, [EXCHANGES.identity, EXCHANGES.lead]);
+await assertExchanges(connection, [EXCHANGES.identity, EXCHANGES.lead, EXCHANGES.listing]);
 const messaging = await startMessaging({
   orm,
   connection,

@@ -27,7 +27,7 @@ services:
 
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite:3.34.0
-    command: azurite-blob --blobHost 0.0.0.0 --location /data
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
     ports: ['10000:10000']
     volumes: ['azuritedata:/data']
 

@@ -12,6 +12,8 @@ export interface PublicProfessional {
   experienceYears: number | null;
   specialisations: string[];
   licenseNumber: string | null;
+  /** Null until the account has an approved logo; the site shows initials then. */
+  logoUrl: string | null;
   areas: Area[];
 }
 
@@ -27,6 +29,7 @@ const PAGE = 50;
 const LIVE = `a.status = 'approved' and a.deleted_at is null`;
 const COLUMNS = `a.id, a.slug, a.type, a.display_name as "displayName", a.about,
   a.experience_years as "experienceYears", a.specialisations, a.license_number as "licenseNumber",
+  a.logo_url as "logoUrl",
   coalesce((select json_agg(json_build_object('locationId', l.location_id, 'cityId', l.city_id)
                             order by l.location_id)
               from account_locations l where l.account_id = a.id), '[]') as areas`;

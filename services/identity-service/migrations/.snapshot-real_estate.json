@@ -1,8 +1,6 @@
 {
   "name": "identity",
-  "namespaces": [
-    "identity"
-  ],
+  "namespaces": ["identity"],
   "tables": [
     {
       "name": "account_locations",
@@ -62,10 +60,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "account_id",
-            "location_id"
-          ],
+          "columnNames": ["account_id", "location_id"],
           "composite": true,
           "constraint": true,
           "keyName": "account_locations_pkey",
@@ -204,9 +199,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "account_members_pkey",
@@ -345,9 +338,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "account_transitions_pkey",
@@ -483,6 +474,57 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "logo_blob_name": {
+          "name": "logo_blob_name",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "logo_public_name": {
+          "name": "logo_public_name",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "logo_url": {
+          "name": "logo_url",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "slug": {
           "name": "slug",
           "type": "text",
@@ -571,9 +613,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "accounts_pkey",
@@ -581,9 +621,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "slug"
-          ],
+          "columnNames": ["slug"],
           "composite": false,
           "constraint": true,
           "keyName": "accounts_slug_unique",
@@ -773,9 +811,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "event_id"
-          ],
+          "columnNames": ["event_id"],
           "composite": false,
           "constraint": true,
           "keyName": "audit_logs_event_id_unique",
@@ -783,9 +819,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "audit_logs_pkey",
@@ -975,11 +1009,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "phone",
-            "purpose",
-            "created_at"
-          ],
+          "columnNames": ["phone", "purpose", "created_at"],
           "composite": true,
           "constraint": false,
           "keyName": "otp_challenges_phone_purpose_created_at_index",
@@ -987,9 +1017,7 @@
           "unique": false
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "otp_challenges_pkey",
@@ -1026,9 +1054,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "key"
-          ],
+          "columnNames": ["key"],
           "composite": false,
           "constraint": true,
           "keyName": "permissions_pkey",
@@ -1082,10 +1108,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "role_id",
-            "permission_key"
-          ],
+          "columnNames": ["role_id", "permission_key"],
           "composite": true,
           "constraint": true,
           "keyName": "role_permissions_pkey",
@@ -1224,9 +1247,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "key"
-          ],
+          "columnNames": ["key"],
           "composite": false,
           "constraint": true,
           "keyName": "roles_key_unique",
@@ -1234,9 +1255,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "roles_pkey",
@@ -1409,9 +1428,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "sessions_pkey",
@@ -1550,9 +1567,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "staff_setup_links_pkey",
@@ -1560,9 +1575,7 @@
           "unique": true
         },
         {
-          "columnNames": [
-            "token_hash"
-          ],
+          "columnNames": ["token_hash"],
           "composite": false,
           "constraint": true,
           "keyName": "staff_setup_links_token_hash_unique",
@@ -1684,10 +1697,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "user_id",
-            "permission_key"
-          ],
+          "columnNames": ["user_id", "permission_key"],
           "composite": true,
           "constraint": true,
           "keyName": "user_permission_overrides_pkey",
@@ -1775,10 +1785,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "user_id",
-            "role_id"
-          ],
+          "columnNames": ["user_id", "role_id"],
           "composite": true,
           "constraint": true,
           "keyName": "user_roles_pkey",
@@ -2070,9 +2077,7 @@
       },
       "indexes": [
         {
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "keyName": "users_pkey",

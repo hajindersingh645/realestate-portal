@@ -34,6 +34,17 @@ export class Account {
   @Property({ type: 'text', nullable: true })
   licenseNumber?: string;
 
+  /** The uploaded logo in the private container. */
+  @Property({ type: 'text', nullable: true })
+  logoBlobName?: string;
+
+  /** The public copy and its URL, set only while the account is approved. */
+  @Property({ type: 'text', nullable: true })
+  logoPublicName?: string;
+
+  @Property({ type: 'text', nullable: true })
+  logoUrl?: string;
+
   @Property({ type: 'text' })
   status: AccountStatus = 'pending';
 

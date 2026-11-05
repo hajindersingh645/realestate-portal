@@ -1,4 +1,4 @@
-import type { Orm } from '@hanu/service-kit';
+import type { BlobStore, Orm } from '@hanu/service-kit';
 import { createTestKeys } from '@hanu/service-kit/testing';
 import { buildApp } from './app.js';
 import type { IdentityConfig } from './load-config.js';
@@ -24,5 +24,8 @@ export function buildTestApp() {
   } as IdentityConfig;
   const em = { transactional: (fn: (tx: unknown) => unknown) => fn({}) };
   const orm = { em: { fork: () => em } } as unknown as Orm;
-  return { app: buildApp({ orm, config }), keys };
+  const blob = {
+    publicUrl: (name: string) => `http://blob.test/${name}`,
+  } as unknown as BlobStore;
+  return { app: buildApp({ orm, config, blob }), keys };
 }

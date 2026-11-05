@@ -17,6 +17,9 @@ const base = {
   PLATFORM_LOCALE: 'en-IN',
   PLATFORM_TIMEZONE: 'Asia/Kolkata',
   PLATFORM_AREA_BASE_UNIT: 'sqft',
+  BLOB_CONNECTION_STRING: 'UseDevelopmentStorage=true',
+  BLOB_PRIVATE_CONTAINER: 'identity-private',
+  BLOB_PUBLIC_CONTAINER: 'identity-public',
 };
 
 test('loadIdentityConfig, with every variable set, restores newlines in the private key', () => {
@@ -39,4 +42,8 @@ test('loadIdentityConfig, without CATALOG_INTERNAL_URL, throws', () => {
 
 test('loadIdentityConfig, with a trailing slash on CATALOG_INTERNAL_URL, drops it', () => {
   expect(loadIdentityConfig(base).catalogInternalUrl).toBe('http://localhost:3002');
+});
+
+test('loadIdentityConfig, without BLOB_PUBLIC_CONTAINER, throws', () => {
+  expect(() => loadIdentityConfig({ ...base, BLOB_PUBLIC_CONTAINER: '' })).toThrow(/BLOB_/);
 });

@@ -17,7 +17,10 @@ import {
   registerPropertyTypeRoutes,
 } from './modules/property-types/index.js';
 import { registerReferenceRoutes } from './modules/reference/index.js';
-import { registerUnitConversionRoutes } from './modules/unit-conversions/index.js';
+import {
+  registerUnitConversionInternalRoutes,
+  registerUnitConversionRoutes,
+} from './modules/unit-conversions/index.js';
 
 export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   const app = createApp({
@@ -42,5 +45,6 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   });
   registerLocationInternalRoutes(app, { orm: deps.orm });
   registerPropertyTypeInternalRoutes(app, { orm: deps.orm });
+  registerUnitConversionInternalRoutes(app, { orm: deps.orm });
   return app;
 }

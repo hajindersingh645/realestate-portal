@@ -2,6 +2,7 @@ export const EXCHANGES = {
   catalog: 'catalog.events',
   identity: 'identity.events',
   lead: 'lead.events',
+  listing: 'listing.events',
   dlx: 'dlx.exchange',
 } as const;
 

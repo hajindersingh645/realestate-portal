@@ -1,4 +1,11 @@
-import { actorOf, ErrorBody, UnauthorizedError, type App, type Orm } from '@hanu/service-kit';
+import {
+  actorOf,
+  ErrorBody,
+  UnauthorizedError,
+  type App,
+  type BlobStore,
+  type Orm,
+} from '@hanu/service-kit';
 import { Type } from 'typebox';
 import {
   CursorQuery,
@@ -23,7 +30,7 @@ const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody,
 /** The seller's own listings: professionals by account, private owners by user. */
 export function registerListingRoutes(
   app: App,
-  deps: { orm: Orm; serviceName: string; listings: ListingDeps },
+  deps: { orm: Orm; serviceName: string; blob: BlobStore; listings: ListingDeps },
 ): void {
   const em = () => deps.orm.em.fork();
   const seller = (caller: Seller | undefined): Seller => {
@@ -80,6 +87,7 @@ export function registerListingRoutes(
     async (request) =>
       await updateListing(
         em(),
+        deps.blob,
         seller(request.auth),
         actorOf(request, deps.serviceName),
         deps.listings,

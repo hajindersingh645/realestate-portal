@@ -5,6 +5,7 @@ import {
   sql,
   ValidationError,
   type Orm,
+  type BlobStore,
 } from '@hanu/service-kit';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
@@ -117,6 +118,7 @@ test('submit then edit, for a live listing, sends it back to review and records 
 
   const edited = await updateListing(
     orm.em.fork(),
+    {} as BlobStore, // no public copies here
     seller,
     actor(seller.userId),
     deps,

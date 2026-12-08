@@ -14,8 +14,13 @@ import {
   pro,
   truncateListing,
 } from '../../test/testing.js';
-import { createListing, submitListing, type Seller } from '../listings/listings.service.js';
-import { addMedia } from '../media/media.service.js';
+import {
+  createListing,
+  submitListing,
+  updateListing,
+  type Seller,
+} from '../listings/listings.service.js';
+import { addMedia, listMedia, reorderMedia } from '../media/media.service.js';
 import {
   applyAccountStatus,
   countListingsForStaff,
@@ -152,6 +157,40 @@ test('decideListing hide, on a live listing, ends the activation and deletes the
     [id],
   );
   expect(act?.ended_reason).toBe('hidden');
+});
+
+test('updateListing, on a live listing, sends it back to review and deletes the public copies', async () => {
+  const seller = owner();
+  const id = await pending(seller);
+  await decide(id, 'approve');
+  const [name] = await publicNames(id);
+
+  const view = await updateListing(
+    orm.em.fork(),
+    blob,
+    seller,
+    actor(seller.userId),
+    deps,
+    id,
+    listingInput({ price: '9000000000' }),
+  );
+
+  expect(view.status).toBe('pending_review');
+  expect(await publicNames(id)).toEqual([null]);
+  expect(await exists(name ?? '')).toBe(false);
+});
+
+test('reorderMedia, on a live listing, sends it back to review and deletes the public copies', async () => {
+  const seller = owner();
+  const id = await pending(seller);
+  await decide(id, 'approve');
+  const [name] = await publicNames(id);
+  const ids = (await listMedia(orm.em.fork(), id)).map((m) => m.id);
+
+  await reorderMedia(orm.em.fork(), blob, seller, actor(seller.userId), id, ids);
+
+  expect(await publicNames(id)).toEqual([null]);
+  expect(await exists(name ?? '')).toBe(false);
 });
 
 test('decideListing approve, twice, throws ConflictError the second time', async () => {

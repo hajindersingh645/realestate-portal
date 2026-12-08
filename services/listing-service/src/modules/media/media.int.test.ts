@@ -130,7 +130,7 @@ test('reorder and remove, for the seller, change the order and delete the photo'
   const a = await add(seller, id);
   const b = await add(seller, id);
 
-  const reordered = await reorderMedia(orm.em.fork(), seller, actor(), id, [b.id, a.id]);
+  const reordered = await reorderMedia(orm.em.fork(), blob, seller, actor(), id, [b.id, a.id]);
   await removeMedia(orm.em.fork(), blob, seller, actor(), id, b.id);
 
   expect(reordered.map((m) => m.id)).toEqual([b.id, a.id]);

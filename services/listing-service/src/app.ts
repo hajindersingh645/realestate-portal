@@ -28,6 +28,7 @@ export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStor
   registerListingRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,
+    blob: deps.blob,
     listings: {
       catalogUrl: deps.config.catalogInternalUrl,
       areaBaseUnit: deps.config.platform.areaBaseUnit,

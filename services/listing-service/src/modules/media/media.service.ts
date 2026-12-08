@@ -16,6 +16,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import type { Seller } from '../listings/index.js';
+import { syncPublication } from '../moderation/publish.js';
 
 class TooLargeError extends AppError {
   constructor(max: number) {
@@ -90,8 +91,9 @@ export async function addMedia(
   const blobName = `listings/${listingId}/${id}`;
   // Upload first, outside the lock; a refused insert removes the blob again.
   await blob.put(blobName, bytes, contentType);
+  let added: MediaView;
   try {
-    return await em.transactional(async (tx) => {
+    added = await em.transactional(async (tx) => {
       await lockEditable(tx, seller, actor, listingId);
       const [row] = await sql<MediaView>(
         tx,
@@ -119,6 +121,8 @@ export async function addMedia(
     await blob.remove(blobName);
     throw error;
   }
+  await syncPublication(em, blob, listingId);
+  return added;
 }
 
 export async function listMedia(em: Em, listingId: string): Promise<MediaView[]> {
@@ -151,11 +155,13 @@ export async function removeMedia(
   });
   await blob.remove(removed.blobName);
   if (removed.publicName !== null) await blob.unpublish(removed.publicName);
+  await syncPublication(em, blob, listingId);
 }
 
 /** New order of one kind: `ids` from first to last; ids of another listing are ignored. */
 export async function reorderMedia(
   em: Em,
+  blob: BlobStore,
   seller: Seller,
   actor: Actor,
   listingId: string,
@@ -171,6 +177,7 @@ export async function reorderMedia(
       [`{${ids.join(',')}}`, listingId],
     );
   });
+  await syncPublication(em, blob, listingId);
   return await listMedia(em, listingId);
 }
 

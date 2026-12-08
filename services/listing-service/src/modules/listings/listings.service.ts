@@ -13,10 +13,12 @@ import {
   ValidationError,
   type Actor,
   type Em,
+  type BlobStore,
 } from '@hanu/service-kit';
 import { createHash, randomUUID } from 'node:crypto';
 import { Value } from 'typebox/value';
 import { flagDuplicates } from '../media/media.service.js';
+import { syncPublication } from '../moderation/publish.js';
 import { ATTRIBUTES, type ListingInput, type MyListing } from './listings.schemas.js';
 
 const PAGE = 50;
@@ -234,10 +236,11 @@ export async function createListing(
 
 /**
  * The whole listing again. A live or expired listing goes back to staff (`pending_review`) and
- * leaves public view; its public photos are removed by the publisher (Task 6).
+ * leaves public view; its public photo copies are deleted after the commit.
  */
 export async function updateListing(
   em: Em,
+  blob: BlobStore,
   seller: Seller,
   actor: Actor,
   deps: ListingDeps,
@@ -266,6 +269,7 @@ export async function updateListing(
     if (row === undefined) await notEditable(tx, seller, id);
     else if (row.from !== row.to) await recordTransition(tx, actor, id, row.from, row.to);
   });
+  await syncPublication(em, blob, id);
   return await getMyListing(em, seller, id);
 }
 

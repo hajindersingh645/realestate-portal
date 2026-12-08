@@ -146,6 +146,7 @@ export function registerMediaRoutes(
     async (request) => ({
       data: await reorderMedia(
         em(),
+        deps.blob,
         seller(request.auth),
         actorOf(request, deps.serviceName),
         request.params.id,

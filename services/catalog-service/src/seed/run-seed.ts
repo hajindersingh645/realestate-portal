@@ -9,6 +9,7 @@ export interface SeedResult {
   lookups: number;
   unitConversions: number;
   contentBlocks: number;
+  categories: number;
 }
 
 interface IdRow {
@@ -59,6 +60,7 @@ export async function runSeed(em: Em, producer: string, locale: string): Promise
     lookups: 0,
     unitConversions: 0,
     contentBlocks: 0,
+    categories: 0,
   };
 
   for (const [stateIndex, state] of TRICITY_SEED.states.entries()) {
@@ -141,6 +143,27 @@ export async function runSeed(em: Em, producer: string, locale: string): Promise
     result.unitConversions += inserted.length;
   }
 
+  for (const [index, category] of TRICITY_SEED.categories.entries()) {
+    const inserted = await sql<IdRow>(
+      em,
+      `insert into categories
+         (id, kind, url_prefix, name, purpose, property_kind, account_type, is_active, sort, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, true, ?, now(), now())
+       on conflict do nothing returning id`,
+      [
+        randomUUID(),
+        category.kind,
+        category.urlPrefix,
+        category.name,
+        'purpose' in category ? category.purpose : null,
+        'propertyKind' in category ? category.propertyKind : null,
+        'accountType' in category ? category.accountType : null,
+        index + 1,
+      ],
+    );
+    result.categories += inserted.length;
+  }
+
   // Placeholder notice so sign-up works on a new deployment; staff replace it in the admin panel.
   // Only when the key has no version yet in this locale.
   const notice = await sql<IdRow>(
@@ -165,7 +188,8 @@ export async function runSeed(em: Em, producer: string, locale: string): Promise
     result.propertyTypes +
     result.lookups +
     result.unitConversions +
-    result.contentBlocks;
+    result.contentBlocks +
+    result.categories;
   // One event for the whole load: consumers reload everything on any reference.changed.
   // Audited once, with no user: the seed is run from the command line.
   const actor = { service: producer, userId: null, ip: null };

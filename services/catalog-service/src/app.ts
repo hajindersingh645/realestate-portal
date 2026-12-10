@@ -6,6 +6,7 @@ import {
   type Orm,
   type ServiceConfig,
 } from '@hanu/service-kit';
+import { registerCategoryRoutes } from './modules/categories/index.js';
 import { registerContentBlockRoutes } from './modules/content-blocks/index.js';
 import {
   registerLocationInternalRoutes,
@@ -40,6 +41,7 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   registerUnitConversionRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerReferenceRoutes(app, { orm: deps.orm, platform: deps.config.platform });
   registerPageRoutes(app, { orm: deps.orm });
+  registerCategoryRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerContentBlockRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,

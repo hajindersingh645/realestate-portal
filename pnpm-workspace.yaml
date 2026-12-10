@@ -8,3 +8,8 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - argon2@0.45.2
+# Patched versions of transitive dependencies flagged by `pnpm audit`. Drop each once the parent ships it.
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  'ws@>=8.0.0 <8.23.0': ^8.23.0
+  'fast-xml-parser@<5.12.1': ^5.12.1

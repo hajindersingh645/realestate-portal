@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # Azurite runs as a step: service containers cannot take the start flags it needs.
+      - run: >-
+          docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:3.34.0
+          azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
       - run: PGPASSWORD=postgres psql -h localhost -p 5433 -U postgres -d real_estate -f infra/postgres/init.sql
       - run: pnpm lint
       - run: pnpm typecheck

@@ -18,6 +18,8 @@ import { LookupsPage } from './catalog/lookups/LookupsPage';
 import { PropertyTypesPage } from './catalog/property-types/PropertyTypesPage';
 import { UnitConversionsPage } from './catalog/unit-conversions/UnitConversionsPage';
 import { SetupPage } from './auth/SetupPage';
+import { CategoriesPage } from './seo/CategoriesPage';
+import { SeoPagesPage } from './seo/SeoPagesPage';
 import { PATHS } from './paths';
 import { AppShell } from './shell/AppShell';
 import { HomePage } from './shell/HomePage';
@@ -47,6 +49,8 @@ export function AppRoutes() {
           <Route path={PATHS.listingFlags} element={<ListingFlagsPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path={PATHS.content} element={<ContentPage />} />
+          <Route path={PATHS.categories} element={<CategoriesPage />} />
+          <Route path={PATHS.seoPages} element={<SeoPagesPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage homePath={PATHS.home} />} />

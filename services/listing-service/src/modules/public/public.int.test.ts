@@ -10,6 +10,7 @@ import {
   CITY,
   DB_URL,
   deps,
+  FLAT,
   IDENTITY,
   listingInput,
   OTHER_CITY,
@@ -21,7 +22,7 @@ import { createListing, submitListing, type Seller } from '../listings/listings.
 import { addMedia } from '../media/media.service.js';
 import { decideListing } from '../moderation/moderation.service.js';
 import { listMyEnquiries, sendEnquiry } from '../enquiries/enquiries.service.js';
-import { getPublicListing, listPublicListings } from './public.service.js';
+import { countPublicListings, getPublicListing, listPublicListings } from './public.service.js';
 
 const BUYER = randomUUID();
 const net = setupServer(
@@ -96,6 +97,27 @@ test('listPublicListings, with filters, returns only matching live listings with
   expect(owners.data.map((l) => l.id)).toEqual([mine.id]);
   expect(tooCheap.data).toEqual([]);
   expect(elsewhere.data).toEqual([]);
+});
+
+test('countPublicListings and propertyTypeIds, with the list filters, count only matching live listings', async () => {
+  await live(owner());
+  await live(pro(), listingInput({ purpose: 'rent' }));
+  await submitted(owner());
+  const count = (f: Parameters<typeof countPublicListings>[1]) =>
+    countPublicListings(orm.em.fork(), f);
+
+  const anyType = await listPublicListings(orm.em.fork(), blob, {
+    propertyTypeIds: `${randomUUID()},${FLAT}`,
+  });
+
+  expect(await count({ cityId: CITY })).toEqual({ count: 2, more: false });
+  expect(await count({ cityId: CITY, purpose: 'sale' })).toEqual({ count: 1, more: false });
+  expect(await count({ propertyTypeIds: `${randomUUID()},${FLAT}` })).toEqual({
+    count: 2,
+    more: false,
+  });
+  expect(await count({ propertyTypeIds: randomUUID() })).toEqual({ count: 0, more: false });
+  expect(anyType.data).toHaveLength(2);
 });
 
 test('getPublicListing, for a professional listing, names the account and has no ids of people', async () => {

@@ -3,12 +3,14 @@ import {
   AppError,
   audit,
   ConflictError,
+  countUpTo,
   decodeCursor,
   encodeCursor,
   ForbiddenError,
   getSetting,
   internalGet,
   NotFoundError,
+  pgArray,
   sql,
   uuidv7,
   type Actor,
@@ -66,8 +68,40 @@ export interface PublicFilter {
   cityId?: string;
   locationId?: string;
   propertyTypeId?: string;
+  /** Comma-separated: any of these types (a location page's property kind). */
+  propertyTypeIds?: string;
   purpose?: string;
   cursor?: string;
+}
+
+/** Conditions on `requirements r`, shared by the list and the count so the two always agree. */
+function where(filter: PublicFilter): [string, unknown[]] {
+  const v = (x: string | undefined): string | null => x ?? null;
+  return [
+    `${LIVE}
+        and (?::uuid is null or exists (select 1 from requirement_locations l
+                                         where l.requirement_id = r.id and l.city_id = ?::uuid))
+        and (?::uuid is null or exists (select 1 from requirement_locations l
+                                         where l.requirement_id = r.id and l.location_id = ?::uuid))
+        and (?::uuid is null or r.property_type_id = ?::uuid)
+        and (?::text is null or r.purpose = ?)
+        and (?::uuid[] is null or r.property_type_id = any(?::uuid[]))`,
+    [
+      ...[filter.cityId, filter.locationId, filter.propertyTypeId, filter.purpose]
+        .map(v)
+        .flatMap((x) => [x, x]),
+      pgArray(filter.propertyTypeIds),
+      pgArray(filter.propertyTypeIds),
+    ],
+  ];
+}
+
+export async function countPublicRequirements(
+  em: Em,
+  filter: PublicFilter,
+): Promise<{ count: number; more: boolean }> {
+  const [conditions, params] = where(filter);
+  return await countUpTo(em, `from requirements r where ${conditions}`, params);
 }
 
 /** Live requirements for the public site, newest first, 50 a page. */
@@ -76,33 +110,16 @@ export async function listPublicRequirements(
   filter: PublicFilter,
 ): Promise<{ data: PublicRequirement[]; nextCursor: string | null }> {
   const [at, lastId] = filter.cursor === undefined ? [null, null] : decodeCursor(filter.cursor);
+  const [conditions, params] = where(filter);
   const rows = await sql<PublicRequirement & { cursorAt: string }>(
     em,
     `select ${PUBLIC}, to_char(r.published_at at time zone 'UTC', ${ISO}) as "cursorAt"
        from requirements r left join buyer_contacts c on c.buyer_id = r.buyer_id
-      where ${LIVE}
-        and (?::uuid is null or exists (select 1 from requirement_locations l
-                                         where l.requirement_id = r.id and l.city_id = ?::uuid))
-        and (?::uuid is null or exists (select 1 from requirement_locations l
-                                         where l.requirement_id = r.id and l.location_id = ?::uuid))
-        and (?::uuid is null or r.property_type_id = ?::uuid)
-        and (?::text is null or r.purpose = ?)
+      where ${conditions}
         and (?::timestamptz is null or (r.published_at, r.id) < (?::timestamptz, ?::uuid))
       order by r.published_at desc, r.id desc
       limit ${String(PAGE + 1)}`,
-    [
-      filter.cityId ?? null,
-      filter.cityId ?? null,
-      filter.locationId ?? null,
-      filter.locationId ?? null,
-      filter.propertyTypeId ?? null,
-      filter.propertyTypeId ?? null,
-      filter.purpose ?? null,
-      filter.purpose ?? null,
-      at,
-      at,
-      lastId,
-    ],
+    [...params, at, at, lastId],
   );
   const data = rows.slice(0, PAGE).map(masked);
   const last = data.at(-1);

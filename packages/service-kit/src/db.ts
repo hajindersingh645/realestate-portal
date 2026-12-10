@@ -53,6 +53,31 @@ export async function sql<T = Record<string, unknown>>(
   }
 }
 
+/** The most a public count reports exactly; beyond it the answer is "more". */
+export const COUNT_CAP = 1000;
+
+/**
+ * Counts rows of `fromWhere` (everything after `select 1`), reading at most `COUNT_CAP + 1` rows,
+ * so a count is never a full scan of a large table.
+ */
+export async function countUpTo(
+  em: Em,
+  fromWhere: string,
+  params: unknown[],
+): Promise<{ count: number; more: boolean }> {
+  const [row] = await sql<{ n: number }>(
+    em,
+    `select count(*)::int as n from (select 1 ${fromWhere} limit ${String(COUNT_CAP + 1)}) t`,
+    params,
+  );
+  const n = row?.n ?? 0;
+  return { count: Math.min(n, COUNT_CAP), more: n > COUNT_CAP };
+}
+
+/** Postgres array literal for `?::uuid[]`, or null. A JS array would expand into several `?`. */
+export const pgArray = (ids: string | undefined): string | null =>
+  ids === undefined ? null : `{${ids}}`;
+
 /**
  * Migration SQL that takes UPDATE, DELETE and TRUNCATE on `tables` away from the service's
  * runtime role, so rows can be added but never changed. Migrations run as the schema owner

@@ -2,7 +2,7 @@ import { NotFoundError, sql, type Orm } from '@hanu/service-kit';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createIdentityOrm } from '../../orm.js';
 import { seedAccount } from './accounts.fixture.js';
-import { getProfessional, listProfessionals } from './professionals.service.js';
+import { countProfessionals, getProfessional, listProfessionals } from './professionals.service.js';
 
 const DB_URL =
   process.env.TEST_IDENTITY_DATABASE_URL ??
@@ -95,6 +95,32 @@ test('listProfessionals, filtered by city, locality and type, returns only the m
   expect(byCity.data.map((p) => p.slug)).toEqual([mohali.slug]);
   expect(byLocality.data.map((p) => p.slug)).toEqual([mohali.slug]);
   expect(byType.data.map((p) => p.slug)).toEqual([panchkula.slug]);
+});
+
+test('countProfessionals, with the list filters, counts only approved matching accounts', async () => {
+  await seedAccount(orm.em.fork(), {
+    status: 'approved',
+    areas: [{ locationId: SECTOR_70, cityId: MOHALI }],
+  });
+  await seedAccount(orm.em.fork(), {
+    status: 'pending',
+    areas: [{ locationId: SECTOR_70, cityId: MOHALI }],
+  });
+  await seedAccount(orm.em.fork(), {
+    status: 'approved',
+    type: 'agency',
+    areas: [{ locationId: PANCHKULA, cityId: PANCHKULA }],
+  });
+
+  expect(await countProfessionals(orm.em.fork(), { cityId: MOHALI })).toEqual({
+    count: 1,
+    more: false,
+  });
+  expect(await countProfessionals(orm.em.fork(), { type: 'agency' })).toEqual({
+    count: 1,
+    more: false,
+  });
+  expect(await countProfessionals(orm.em.fork(), {})).toEqual({ count: 2, more: false });
 });
 
 test('listProfessionals, with 51 approved accounts, pages 50 then 1 by cursor', async () => {

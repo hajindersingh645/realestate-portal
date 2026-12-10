@@ -1,8 +1,10 @@
 import {
+  countUpTo,
   decodeCursor,
   encodeCursor,
   internalGet,
   NotFoundError,
+  pgArray,
   sql,
   type BlobStore,
   type Em,
@@ -27,6 +29,8 @@ export interface PublicFilter {
   cityId?: string;
   localityId?: string;
   propertyTypeId?: string;
+  /** Comma-separated: any of these types (a location page's property kind). */
+  propertyTypeIds?: string;
   purpose?: string;
   priceMin?: string;
   priceMax?: string;
@@ -60,16 +64,11 @@ export type PublicCard = Omit<CardRow, 'cover'> & { coverUrl: string | null };
 
 const LIVE = `l.status = 'live' and l.deleted_at is null and l.expires_at > now()`;
 
-export async function listPublicListings(
-  em: Em,
-  blob: BlobStore,
-  f: PublicFilter,
-): Promise<{ data: PublicCard[]; nextCursor: string | null }> {
-  const [after, lastId] = f.cursor === undefined ? [null, null] : decodeCursor(f.cursor);
+/** The public filters, shared by the list and the count so the two always agree. */
+function where(f: PublicFilter): [string, unknown[]] {
   const v = <T>(x: T | undefined): T | null => x ?? null;
-  const rows = await sql<CardRow>(
-    em,
-    `select ${CARD} from listings l
+  return [
+    `from listings l
       where ${LIVE}
         and (?::uuid is null or l.city_id = ?::uuid)
         and (?::uuid is null or l.locality_id = ?::uuid)
@@ -81,17 +80,39 @@ export async function listPublicListings(
         and (?::numeric is null or l.area_normalized >= ?::numeric)
         and (?::numeric is null or l.area_normalized <= ?::numeric)
         and (?::text is null or (l.account_id is null) = (? = 'owner'))
-        and (?::timestamptz is null or (l.published_at, l.id) < (?::timestamptz, ?::uuid))
-      order by l.published_at desc, l.id desc limit ${String(PAGE + 1)}`,
+        and (?::uuid[] is null or l.property_type_id = any(?::uuid[]))`,
     [
       ...[f.cityId, f.localityId, f.propertyTypeId, f.purpose, f.priceMin, f.priceMax]
         .map(v)
         .flatMap((x) => [x, x]),
       ...[f.bedrooms, f.areaMin, f.areaMax, f.sellerKind].map(v).flatMap((x) => [x, x]),
-      after,
-      after,
-      lastId,
+      pgArray(f.propertyTypeIds),
+      pgArray(f.propertyTypeIds),
     ],
+  ];
+}
+
+export async function countPublicListings(
+  em: Em,
+  f: PublicFilter,
+): Promise<{ count: number; more: boolean }> {
+  const [fromWhere, params] = where(f);
+  return await countUpTo(em, fromWhere, params);
+}
+
+export async function listPublicListings(
+  em: Em,
+  blob: BlobStore,
+  f: PublicFilter,
+): Promise<{ data: PublicCard[]; nextCursor: string | null }> {
+  const [after, lastId] = f.cursor === undefined ? [null, null] : decodeCursor(f.cursor);
+  const [fromWhere, params] = where(f);
+  const rows = await sql<CardRow>(
+    em,
+    `select ${CARD} ${fromWhere}
+        and (?::timestamptz is null or (l.published_at, l.id) < (?::timestamptz, ?::uuid))
+      order by l.published_at desc, l.id desc limit ${String(PAGE + 1)}`,
+    [...params, after, after, lastId],
   );
   const data = rows.slice(0, PAGE).map(({ cover, ...card }) => ({
     ...card,

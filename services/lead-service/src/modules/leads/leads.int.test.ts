@@ -10,6 +10,7 @@ import {
   catalogHandlers,
   CITY,
   DB_URL,
+  FLAT,
   IDENTITY,
   identityHandlers,
   requirementInput,
@@ -18,6 +19,7 @@ import {
 import { decideRequirement } from '../moderation/moderation.service.js';
 import { createRequirement, submitMyRequirement } from '../requirements/requirements.service.js';
 import {
+  countPublicRequirements,
   getPublicRequirement,
   listMyLeads,
   listPublicRequirements,
@@ -184,6 +186,23 @@ test('public list, for a buyer whose name carries a phone number, shows "Buyer" 
 
   expect(page.data.map((r) => [r.id, r.buyerName])).toEqual([[id, 'Buyer']]);
   expect(none.data).toEqual([]);
+});
+
+test('countPublicRequirements, with the list filters and propertyTypeIds, counts only matching live requirements', async () => {
+  await live();
+  const count = (f: Parameters<typeof countPublicRequirements>[1]) =>
+    countPublicRequirements(orm.em.fork(), f);
+
+  const byTypes = await listPublicRequirements(orm.em.fork(), { propertyTypeIds: FLAT });
+
+  expect(await count({ cityId: CITY })).toEqual({ count: 1, more: false });
+  expect(await count({ cityId: randomUUID() })).toEqual({ count: 0, more: false });
+  expect(await count({ propertyTypeIds: `${randomUUID()},${FLAT}` })).toEqual({
+    count: 1,
+    more: false,
+  });
+  expect(await count({ propertyTypeIds: randomUUID() })).toEqual({ count: 0, more: false });
+  expect(byTypes.data).toHaveLength(1);
 });
 
 test('unlocked by, for the owner, lists accounts with names, and without them when identity is down', async () => {

@@ -63,3 +63,13 @@ test('GET /professionals/:slug, for an unknown or unapproved slug, returns 404',
 
   expect(res.statusCode).toBe(404);
 });
+
+test('GET /professionals/count, without a token and with a type, returns the count', async () => {
+  vi.mocked(service.countProfessionals).mockResolvedValue({ count: 4, more: false });
+  const { app } = buildTestApp();
+
+  const res = await app.inject({ method: 'GET', url: '/professionals/count?type=agency' });
+
+  expect(res.json()).toEqual({ count: 4, more: false });
+  expect(vi.mocked(service.countProfessionals).mock.calls[0]?.[1]).toEqual({ type: 'agency' });
+});

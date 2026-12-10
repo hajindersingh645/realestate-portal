@@ -1,7 +1,14 @@
 import { LISTING_PURPOSES } from '@hanu/contracts';
-import { ErrorBody, type App, type BlobStore, type Orm } from '@hanu/service-kit';
+import {
+  CountView,
+  ErrorBody,
+  UuidList,
+  type App,
+  type BlobStore,
+  type Orm,
+} from '@hanu/service-kit';
 import { Type, type TSchema } from 'typebox';
-import { getPublicListing, listPublicListings } from './public.service.js';
+import { countPublicListings, getPublicListing, listPublicListings } from './public.service.js';
 
 const Uuid = Type.String({ format: 'uuid' });
 const Str = Type.String();
@@ -12,6 +19,7 @@ const Query = Type.Object({
   cityId: Type.Optional(Uuid),
   localityId: Type.Optional(Uuid),
   propertyTypeId: Type.Optional(Uuid),
+  propertyTypeIds: Type.Optional(UuidList),
   purpose: Type.Optional(Type.Unsafe<string>(Type.String({ enum: [...LISTING_PURPOSES] }))),
   priceMin: Type.Optional(Money),
   priceMax: Type.Optional(Money),
@@ -21,6 +29,7 @@ const Query = Type.Object({
   sellerKind: Type.Optional(Type.Union([Type.Literal('account'), Type.Literal('owner')])),
   cursor: Type.Optional(Type.String({ maxLength: 200 })),
 });
+const CountQuery = Type.Omit(Query, ['cursor']);
 
 const CardProps = {
   id: Str,
@@ -66,6 +75,16 @@ export function registerPublicRoutes(
       schema: { querystring: Query, response: { 200: Page, 400: ErrorBody } },
     },
     async (request) => await listPublicListings(deps.orm.em.fork(), deps.blob, request.query),
+  );
+
+  // A static path wins over `/:slug` in Fastify's router, whatever the order.
+  app.get(
+    '/listing/listings/count',
+    {
+      config: { public: true },
+      schema: { querystring: CountQuery, response: { 200: CountView, 400: ErrorBody } },
+    },
+    async (request) => await countPublicListings(deps.orm.em.fork(), request.query),
   );
 
   app.get(

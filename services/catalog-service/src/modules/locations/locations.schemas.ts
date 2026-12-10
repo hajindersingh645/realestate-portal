@@ -32,20 +32,25 @@ export const CreateLocationBody = Type.Object({
   sort: Type.Optional(Type.Integer({ minimum: 0, maximum: 10_000 })),
 });
 
-/** `type`, `parentId`, `slug` and `code` are deliberately absent: they never change in this phase. */
+/** `type`, `parentId` and `code` are deliberately absent: they never change. */
 export const UpdateLocationBody = Type.Object(
   {
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })),
+    /** Cities and localities only. The old slug keeps redirecting and stays reserved. */
+    slug: Type.Optional(
+      Type.String({ minLength: 1, maxLength: 80, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }),
+    ),
     lat: Type.Optional(Lat),
     lng: Type.Optional(Lng),
     sort: Type.Optional(Type.Integer({ minimum: 0, maximum: 10_000 })),
     isActive: Type.Optional(Type.Boolean()),
   },
-  // At least one known field. Unknown keys (slug, code…) are dropped, so they cannot count.
+  // At least one known field. Unknown keys (type, code…) are dropped, so they cannot count.
   {
     additionalProperties: false,
     anyOf: [
       { required: ['name'] },
+      { required: ['slug'] },
       { required: ['lat'] },
       { required: ['lng'] },
       { required: ['sort'] },

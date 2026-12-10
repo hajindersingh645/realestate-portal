@@ -1,5 +1,12 @@
 import type { AccountType } from '@hanu/contracts';
-import { decodeCursor, encodeCursor, NotFoundError, sql, type Em } from '@hanu/service-kit';
+import {
+  countUpTo,
+  decodeCursor,
+  encodeCursor,
+  NotFoundError,
+  sql,
+  type Em,
+} from '@hanu/service-kit';
 import type { Area } from './accounts.service.js';
 
 /** What the public site may show. No owner name, phone or email. */
@@ -45,37 +52,45 @@ export async function getProfessional(em: Em, slug: string): Promise<PublicProfe
   return row;
 }
 
+/** Conditions on `accounts a`, shared by the list and the count so the two always agree. */
+function where(filter: ProfessionalFilter): [string, unknown[]] {
+  const v = (x: string | undefined): string | null => x ?? null;
+  return [
+    `${LIVE}
+        and (?::text is null or a.type = ?)
+        and (?::uuid is null or exists (select 1 from account_locations l
+                                         where l.account_id = a.id and l.city_id = ?::uuid))
+        and (?::uuid is null or exists (select 1 from account_locations l
+                                         where l.account_id = a.id and l.location_id = ?::uuid))`,
+    [filter.type, filter.cityId, filter.locationId].map(v).flatMap((x) => [x, x]),
+  ];
+}
+
+export async function countProfessionals(
+  em: Em,
+  filter: ProfessionalFilter,
+): Promise<{ count: number; more: boolean }> {
+  const [conditions, params] = where(filter);
+  return await countUpTo(em, `from accounts a where ${conditions}`, params);
+}
+
 /** Newest first, 50 per page. A locality filter matches accounts that listed that locality. */
 export async function listProfessionals(
   em: Em,
   filter: ProfessionalFilter,
 ): Promise<{ data: PublicProfessional[]; nextCursor: string | null }> {
   const [at, id] = filter.cursor === undefined ? [null, null] : decodeCursor(filter.cursor);
+  const [conditions, params] = where(filter);
   const rows = await sql<PublicProfessional & { cursorAt: string }>(
     em,
     `select ${COLUMNS},
             to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "cursorAt"
        from accounts a
-      where ${LIVE}
-        and (?::text is null or a.type = ?)
-        and (?::uuid is null or exists (select 1 from account_locations l
-                                         where l.account_id = a.id and l.city_id = ?::uuid))
-        and (?::uuid is null or exists (select 1 from account_locations l
-                                         where l.account_id = a.id and l.location_id = ?::uuid))
+      where ${conditions}
         and (?::timestamptz is null or (a.created_at, a.id) < (?::timestamptz, ?::uuid))
       order by a.created_at desc, a.id desc
       limit ${String(PAGE + 1)}`,
-    [
-      filter.type ?? null,
-      filter.type ?? null,
-      filter.cityId ?? null,
-      filter.cityId ?? null,
-      filter.locationId ?? null,
-      filter.locationId ?? null,
-      at,
-      at,
-      id,
-    ],
+    [...params, at, at, id],
   );
   const page = rows.slice(0, PAGE);
   const last = page.at(-1);

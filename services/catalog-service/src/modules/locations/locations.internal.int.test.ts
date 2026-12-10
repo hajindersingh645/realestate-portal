@@ -16,7 +16,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql(orm.em.fork(), 'truncate locations, unit_conversions, outbox_events cascade');
+  await sql(
+    orm.em.fork(),
+    'truncate slug_aliases, locations, unit_conversions, outbox_events cascade',
+  );
 });
 
 afterAll(async () => {

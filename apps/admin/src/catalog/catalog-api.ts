@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { api, ApiError, type ApiInit, toast } from '@hanu/web-kit';
 
 /** Catalog admin routes, reached through the gateway's `/api/v1/catalog` prefix. */
-export type CatalogResource = 'locations' | 'property-types' | 'lookups' | 'unit-conversions';
+export type CatalogResource =
+  'locations' | 'property-types' | 'lookups' | 'unit-conversions' | 'categories' | 'seo-pages';
 
 export function catalogPath(resource: CatalogResource, rest = ''): string {
   return `/catalog/admin/${resource}${rest}`;

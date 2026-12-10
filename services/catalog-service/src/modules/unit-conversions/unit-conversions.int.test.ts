@@ -29,7 +29,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql(orm.em.fork(), 'truncate unit_conversions, locations, lookups, outbox_events cascade');
+  await sql(
+    orm.em.fork(),
+    'truncate slug_aliases, unit_conversions, locations, lookups, outbox_events cascade',
+  );
   marlaId = (
     await createLookup(orm.em.fork(), { group: 'area_unit', code: 'marla', label: 'Marla' }, P)
   ).id;

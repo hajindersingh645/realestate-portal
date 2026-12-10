@@ -29,7 +29,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await sql(
     orm.em.fork(),
-    'truncate unit_conversions, locations, lookups, property_types, content_blocks, outbox_events cascade',
+    'truncate slug_aliases, unit_conversions, locations, lookups, property_types, content_blocks, outbox_events cascade',
   );
 });
 

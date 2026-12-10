@@ -50,3 +50,22 @@ test('GET /listing/listings, with a bad price, returns 400', async () => {
 
   expect(res.statusCode).toBe(400);
 });
+
+test('GET /listing/listings/count, with propertyTypeIds, returns the count; a bad id list returns 400', async () => {
+  vi.mocked(service.countPublicListings).mockResolvedValue({ count: 3, more: false });
+  const { app } = await testApp();
+
+  const ok = await app.inject({
+    method: 'GET',
+    url: '/listing/listings/count?propertyTypeIds=7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c01,7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c01',
+  });
+  const bad = await app.inject({
+    method: 'GET',
+    url: '/listing/listings/count?propertyTypeIds=x,y',
+  });
+
+  expect(ok.statusCode).toBe(200);
+  expect(ok.json()).toEqual({ count: 3, more: false });
+  expect(bad.statusCode).toBe(400);
+  expect(service.countPublicListings).toHaveBeenCalledTimes(1);
+});

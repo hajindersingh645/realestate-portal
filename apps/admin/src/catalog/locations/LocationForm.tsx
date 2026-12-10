@@ -12,7 +12,7 @@ export interface LocationFormProps {
   onClose: () => void;
 }
 
-/** Add or edit a location. Type, parent, slug and code are fixed once created. */
+/** Add or edit a location. Type, parent and code are fixed once created; a state's slug too. */
 export function LocationForm({
   type,
   initial,
@@ -29,8 +29,16 @@ export function LocationForm({
 
   function submit(form: FormData) {
     if (initial !== undefined) {
+      const slug = textOf(form, 'slug').trim();
       write.mutate(
-        { path: `/${initial.id}`, method: 'PATCH', body: { name: textOf(form, 'name').trim() } },
+        {
+          path: `/${initial.id}`,
+          method: 'PATCH',
+          body: {
+            name: textOf(form, 'name').trim(),
+            ...(slug === '' || slug === initial.slug ? {} : { slug }),
+          },
+        },
         { onSuccess: onClose },
       );
       return;
@@ -68,12 +76,26 @@ export function LocationForm({
         required
         {...(errors.name === undefined ? {} : { error: errors.name })}
       />
+      {initial !== undefined && type !== 'state' && (
+        <TextField
+          label="Slug"
+          name="slug"
+          defaultValue={initial.slug}
+          hint="Used in page addresses. Changing it moves this place's pages; old addresses redirect (301) to the new ones."
+          required
+          {...(errors.slug === undefined ? {} : { error: errors.slug })}
+        />
+      )}
       {initial === undefined && (
         <>
           <TextField
             label="Slug"
             name="slug"
-            hint="Used in page addresses: lowercase letters, numbers and dashes, e.g. sector-70. It cannot change later."
+            hint={
+              type === 'state'
+                ? 'Lowercase letters, numbers and dashes, e.g. punjab. It cannot change later.'
+                : 'Used in page addresses: lowercase letters, numbers and dashes, e.g. sector-70. Changing it later redirects old addresses.'
+            }
             required
             {...(errors.slug === undefined ? {} : { error: errors.slug })}
           />

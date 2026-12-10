@@ -27,7 +27,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await sql(
     orm.em.fork(),
-    'truncate unit_conversions, locations, lookups, property_types, content_blocks, outbox_events cascade',
+    'truncate seo_pages, slug_aliases, categories, unit_conversions, locations, lookups, property_types, content_blocks, outbox_events cascade',
   );
 });
 
@@ -46,6 +46,7 @@ const expected = {
   lookups: TRICITY_SEED.lookups.length,
   unitConversions: TRICITY_SEED.unitConversions.length,
   contentBlocks: 1,
+  categories: TRICITY_SEED.categories.length,
 };
 
 async function seed(): Promise<Awaited<ReturnType<typeof runSeed>>> {
@@ -80,6 +81,7 @@ test('runSeed, run a second time, inserts nothing and emits nothing', async () =
     lookups: 0,
     unitConversions: 0,
     contentBlocks: 0,
+    categories: 0,
   });
   expect(
     await sql(
@@ -125,6 +127,7 @@ test('runSeed, after an admin deleted a seeded lookup and conversion, does not b
     lookups: 0,
     unitConversions: 0,
     contentBlocks: 0,
+    categories: 0,
   });
   const reference = await getReference(orm.em.fork(), platform);
   expect(reference.lookups.some((lookup) => lookup.code === 'gym')).toBe(false);

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import {
   appendOnlySql,
+  countUpTo,
   createOrm,
   GRANT_RUNTIME_SQL,
   INFRA_STATEMENTS,
@@ -113,4 +114,18 @@ test('the runtime role, on state_transitions, cannot change or delete a row', as
     /permission denied/,
   );
   await expect(sql(em, 'delete from state_transitions')).rejects.toThrow(/permission denied/);
+});
+
+test('countUpTo, at and over the cap, reports 1000 exactly and then 1000 with more', async () => {
+  const em = orm.em.fork();
+
+  expect(await countUpTo(em, 'from generate_series(1, 1000)', [])).toEqual({
+    count: 1000,
+    more: false,
+  });
+  expect(await countUpTo(em, 'from generate_series(1, ?::int)', [5000])).toEqual({
+    count: 1000,
+    more: true,
+  });
+  expect(await countUpTo(em, 'from generate_series(1, 0)', [])).toEqual({ count: 0, more: false });
 });

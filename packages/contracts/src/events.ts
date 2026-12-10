@@ -50,6 +50,8 @@ export const REFERENCE_ENTITIES = [
   'lookup',
   'unit_conversion',
   'content_block',
+  'category',
+  'seo_page',
 ] as const;
 export type ReferenceEntity = (typeof REFERENCE_ENTITIES)[number];
 

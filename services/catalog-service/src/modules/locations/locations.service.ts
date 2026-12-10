@@ -10,6 +10,7 @@ import {
   type Actor,
 } from '@hanu/service-kit';
 import { emitReferenceChanged } from '../../reference-changed.js';
+import { NOT_RESERVED, recordRename } from '../pages/index.js';
 import { Location } from './location.entity.js';
 
 export interface LocationView {
@@ -38,6 +39,7 @@ export interface CreateLocationInput {
 
 export interface UpdateLocationInput {
   name?: string;
+  slug?: string;
   lat?: number;
   lng?: number;
   sort?: number;
@@ -116,8 +118,9 @@ export async function createLocation(
           `insert into locations
              (id, type, parent_id, parent_type, name, slug, code, lat, lng, is_active, sort, created_at, updated_at)
            select ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, now(), now()
-           where ?::uuid is null
-              or exists (select 1 from locations where id = ? and deleted_at is null)
+           where (?::uuid is null
+              or exists (select 1 from locations where id = ? and deleted_at is null))
+             and ${NOT_RESERVED}
            returning id`,
           [
             view.id,
@@ -132,9 +135,13 @@ export async function createLocation(
             view.sort,
             view.parentId,
             view.parentId,
+            'location',
+            view.type === 'locality' ? view.parentId : null,
+            view.slug,
+            view.id,
           ],
         );
-        if (rows.length === 0) throw new ValidationError(BAD_PARENT);
+        if (rows.length === 0) await refuseCreate(tx, view);
         await emitReferenceChanged(tx, actor, 'location', view.id, {
           action: 'created',
           after: view,
@@ -156,24 +163,76 @@ export async function updateLocation(
   patch: UpdateLocationInput,
   actor: Actor,
 ): Promise<LocationView> {
-  return await em.transactional(async (tx) => {
-    const location = await tx.findOne(Location, { id });
-    if (location === null) throw new NotFoundError('Location not found');
-    const before = toLocationView(location);
-    if (patch.name !== undefined) location.name = patch.name;
-    if (patch.lat !== undefined) location.lat = patch.lat;
-    if (patch.lng !== undefined) location.lng = patch.lng;
-    if (patch.sort !== undefined) location.sort = patch.sort;
-    if (patch.isActive !== undefined) location.isActive = patch.isActive;
-    await tx.flush();
-    const after = toLocationView(location);
-    await emitReferenceChanged(tx, actor, 'location', location.id, {
-      action: 'updated',
-      before,
-      after,
-    });
-    return after;
+  return await withDbErrors(
+    () =>
+      em.transactional(async (tx) => {
+        const location = await tx.findOne(Location, { id });
+        if (location === null) throw new NotFoundError('Location not found');
+        const before = toLocationView(location);
+        if (patch.slug !== undefined && patch.slug !== location.slug) {
+          await renameLocation(tx, location, patch.slug);
+        }
+        return await applyUpdate(tx, location, before, patch, actor);
+      }),
+    { unique: SLUG_TAKEN },
+  );
+}
+
+const SLUG_TAKEN = 'A location with this slug already exists here';
+const SLUG_RESERVED = 'This slug was used by another location and still redirects there';
+
+async function refuseCreate(tx: Em, view: LocationView): Promise<never> {
+  const scope = view.type === 'locality' ? view.parentId : null;
+  const [reserved] = await sql(
+    tx,
+    `select 1 from slug_aliases where entity_type = 'location' and scope_id is not distinct from ?::uuid
+        and old_slug = ? and deleted_at is null`,
+    [scope, view.slug],
+  );
+  if (reserved !== undefined) throw new ConflictError(SLUG_RESERVED);
+  throw new ValidationError(BAD_PARENT);
+}
+
+/** New slug for a city or locality, refused if it is another location's old slug. */
+async function renameLocation(tx: Em, location: Location, slug: string): Promise<void> {
+  if (location.type === 'state') throw new ValidationError('A state slug does not change');
+  const scopeId = location.type === 'locality' ? (location.parentId ?? null) : null;
+  const rows = await sql(
+    tx,
+    `update locations set slug = ?, updated_at = now() where id = ? and ${NOT_RESERVED} returning id`,
+    [slug, location.id, 'location', scopeId, slug, location.id],
+  );
+  if (rows.length === 0) throw new ConflictError(SLUG_RESERVED);
+  await recordRename(tx, {
+    entityType: 'location',
+    entityId: location.id,
+    scopeId,
+    oldSlug: location.slug,
+    newSlug: slug,
   });
+  location.slug = slug;
+}
+
+async function applyUpdate(
+  tx: Em,
+  location: Location,
+  before: LocationView,
+  patch: UpdateLocationInput,
+  actor: Actor,
+): Promise<LocationView> {
+  if (patch.name !== undefined) location.name = patch.name;
+  if (patch.lat !== undefined) location.lat = patch.lat;
+  if (patch.lng !== undefined) location.lng = patch.lng;
+  if (patch.sort !== undefined) location.sort = patch.sort;
+  if (patch.isActive !== undefined) location.isActive = patch.isActive;
+  await tx.flush();
+  const after = toLocationView(location);
+  await emitReferenceChanged(tx, actor, 'location', location.id, {
+    action: 'updated',
+    before,
+    after,
+  });
+  return after;
 }
 
 /** Soft delete, refused while a live child (city or locality) still sits under this location. */

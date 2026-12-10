@@ -23,9 +23,11 @@ const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
  * Query `?ids=a,b`: comma-separated UUIDs, at most 100, for `/internal/*` lookups. The pattern
  * has no nested quantifiers (no backtracking risk).
  */
-export const UuidListQuery = Type.Object({
-  ids: Type.String({ pattern: `^${UUID}(,${UUID}){0,99}$` }),
-});
+export const UuidList = Type.String({ pattern: `^${UUID}(,${UUID}){0,99}$` });
+export const UuidListQuery = Type.Object({ ids: UuidList });
+
+/** Answer of every public `…/count` route (`countUpTo`). */
+export const CountView = Type.Object({ count: Type.Integer(), more: Type.Boolean() });
 
 declare module 'fastify' {
   interface FastifyContextConfig {

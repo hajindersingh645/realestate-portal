@@ -46,6 +46,15 @@ function numbered(group: string, items: [code: string, label: string][]): SeedLo
   return items.map(([code, label], index) => ({ group, code, label, sort: index + 1 }));
 }
 
+interface SeedCategory {
+  kind: 'property' | 'directory';
+  urlPrefix: string;
+  name: string;
+  purpose?: 'sale' | 'rent';
+  propertyKind?: 'flat' | 'house' | 'plot' | 'commercial';
+  accountType?: 'agent' | 'consultant' | 'agency';
+}
+
 export const TRICITY_SEED = {
   states: [
     {
@@ -195,6 +204,83 @@ export const TRICITY_SEED = {
     { unit: 'marla', factor: 225 },
     { unit: 'kanal', factor: 4500 },
   ] satisfies SeedConversion[],
+  /** Location page families. Staff rename or retire them in the admin; the seed never changes them. */
+  categories: [
+    {
+      kind: 'property',
+      urlPrefix: 'flats-for-sale-in',
+      name: 'Flats for sale',
+      purpose: 'sale',
+      propertyKind: 'flat',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'flats-for-rent-in',
+      name: 'Flats for rent',
+      purpose: 'rent',
+      propertyKind: 'flat',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'houses-for-sale-in',
+      name: 'Houses for sale',
+      purpose: 'sale',
+      propertyKind: 'house',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'houses-for-rent-in',
+      name: 'Houses for rent',
+      purpose: 'rent',
+      propertyKind: 'house',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'plots-for-sale-in',
+      name: 'Plots for sale',
+      purpose: 'sale',
+      propertyKind: 'plot',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'plots-for-rent-in',
+      name: 'Plots for rent',
+      purpose: 'rent',
+      propertyKind: 'plot',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'commercial-property-for-sale-in',
+      name: 'Commercial property for sale',
+      purpose: 'sale',
+      propertyKind: 'commercial',
+    },
+    {
+      kind: 'property',
+      urlPrefix: 'commercial-property-for-rent-in',
+      name: 'Commercial property for rent',
+      purpose: 'rent',
+      propertyKind: 'commercial',
+    },
+    {
+      kind: 'directory',
+      urlPrefix: 'property-agents-in',
+      name: 'Property agents',
+      accountType: 'agent',
+    },
+    {
+      kind: 'directory',
+      urlPrefix: 'property-consultants-in',
+      name: 'Property consultants',
+      accountType: 'consultant',
+    },
+    {
+      kind: 'directory',
+      urlPrefix: 'real-estate-agencies-in',
+      name: 'Real estate agencies',
+      accountType: 'agency',
+    },
+  ] satisfies SeedCategory[],
   /** Placeholder until the owner writes the real text (Admin → Content). */
   dataNotice: {
     body: 'We use your name and phone number to create your account, verify you and show your details to the people you choose to deal with on Hanu.property. Read how we handle your data before you continue.',

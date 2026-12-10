@@ -1,7 +1,16 @@
 import { REQUIREMENT_PURPOSES } from '@hanu/contracts';
-import { actorOf, ErrorBody, UnauthorizedError, type App, type Orm } from '@hanu/service-kit';
+import {
+  actorOf,
+  CountView,
+  ErrorBody,
+  UnauthorizedError,
+  UuidList,
+  type App,
+  type Orm,
+} from '@hanu/service-kit';
 import { Type } from 'typebox';
 import {
+  countPublicRequirements,
   getPublicRequirement,
   listMyLeads,
   listPublicRequirements,
@@ -48,6 +57,16 @@ const page = <T extends ReturnType<typeof Type.Object>>(item: T) =>
 const Params = Type.Object({ id: Uuid });
 const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody, 409: ErrorBody };
 
+const PublicQuery = Type.Object({
+  cityId: Type.Optional(Uuid),
+  locationId: Type.Optional(Uuid),
+  propertyTypeId: Type.Optional(Uuid),
+  /** Comma-separated ids: any of these types. */
+  propertyTypeIds: Type.Optional(UuidList),
+  purpose: Type.Optional(Type.String({ enum: [...REQUIREMENT_PURPOSES] })),
+  cursor: Cursor,
+});
+
 export function registerLeadRoutes(
   app: App,
   deps: { orm: Orm; serviceName: string; identityUrl: string },
@@ -59,17 +78,23 @@ export function registerLeadRoutes(
     {
       config: { public: true },
       schema: {
-        querystring: Type.Object({
-          cityId: Type.Optional(Uuid),
-          locationId: Type.Optional(Uuid),
-          propertyTypeId: Type.Optional(Uuid),
-          purpose: Type.Optional(Type.String({ enum: [...REQUIREMENT_PURPOSES] })),
-          cursor: Cursor,
-        }),
+        querystring: PublicQuery,
         response: { 200: page(PublicView), 400: ErrorBody },
       },
     },
     async (request) => await listPublicRequirements(em(), request.query),
+  );
+
+  app.get(
+    '/lead/requirements/count',
+    {
+      config: { public: true },
+      schema: {
+        querystring: Type.Omit(PublicQuery, ['cursor']),
+        response: { 200: CountView, 400: ErrorBody },
+      },
+    },
+    async (request) => await countPublicRequirements(em(), request.query),
   );
 
   app.get(

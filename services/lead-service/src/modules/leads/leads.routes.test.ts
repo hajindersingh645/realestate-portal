@@ -90,3 +90,20 @@ test('POST /lead/requirements/:id/unlock, for a professional, passes the account
     accountStatus: 'approved',
   });
 });
+
+test('GET /lead/requirements/count, without a token, returns the count; a bad id list returns 400', async () => {
+  vi.mocked(service.countPublicRequirements).mockResolvedValue({ count: 1000, more: true });
+  const { app } = await testApp();
+
+  const ok = await app.inject({
+    method: 'GET',
+    url: '/lead/requirements/count?propertyTypeIds=7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c01',
+  });
+  const bad = await app.inject({
+    method: 'GET',
+    url: '/lead/requirements/count?propertyTypeIds=nope',
+  });
+
+  expect(ok.json()).toEqual({ count: 1000, more: true });
+  expect(bad.statusCode).toBe(400);
+});

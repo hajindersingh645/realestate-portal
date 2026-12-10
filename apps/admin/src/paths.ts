@@ -19,4 +19,6 @@ export const PATHS = {
   listing: (id: string): string => `/listings/${id}`,
   listingFlags: '/listings/flags',
   content: '/content',
+  categories: '/seo/categories',
+  seoPages: '/seo/pages',
 } as const;

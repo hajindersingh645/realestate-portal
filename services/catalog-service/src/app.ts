@@ -6,12 +6,14 @@ import {
   type Orm,
   type ServiceConfig,
 } from '@hanu/service-kit';
+import { registerCategoryRoutes } from './modules/categories/index.js';
 import { registerContentBlockRoutes } from './modules/content-blocks/index.js';
 import {
   registerLocationInternalRoutes,
   registerLocationRoutes,
 } from './modules/locations/index.js';
 import { registerLookupRoutes } from './modules/lookups/index.js';
+import { registerPageRoutes, registerSeoRoutes } from './modules/pages/index.js';
 import {
   registerPropertyTypeInternalRoutes,
   registerPropertyTypeRoutes,
@@ -38,6 +40,9 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   registerLocationRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerUnitConversionRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerReferenceRoutes(app, { orm: deps.orm, platform: deps.config.platform });
+  registerPageRoutes(app, { orm: deps.orm });
+  registerCategoryRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
+  registerSeoRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerContentBlockRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,

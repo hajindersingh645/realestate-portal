@@ -171,7 +171,7 @@ test('SeoPagesPage, with a disabled override on an inactive city page, loads its
   expect(screen.getByLabelText('Meta title')).toHaveValue('Flats in Mohali');
   expect(screen.getByLabelText('Body (HTML)')).toHaveValue('<p>Hello</p>');
   expect(screen.getByLabelText('Question 1')).toHaveValue('Q?');
-  expect(screen.getByRole('checkbox', { name: /Use this text/ })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /Page enabled/ })).not.toBeChecked();
   expect(screen.getByRole('button', { name: 'Remove override' })).toBeInTheDocument();
 });
 

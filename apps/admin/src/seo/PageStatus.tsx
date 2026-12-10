@@ -28,7 +28,7 @@ export function PageStatus({ path, override }: PageStatusProps) {
   else if (resolved.data?.type === 'page') answer = 'Live';
   else if (resolved.data?.type === 'redirect') answer = `Redirects to ${resolved.data.to}`;
   else if (resolved.data?.type === 'missing')
-    answer = 'Not live: the category, city or locality is inactive';
+    answer = 'Not live: the page is switched off, or its category, city or locality is inactive';
 
   return (
     <dl className="grid gap-2 rounded-lg border border-zinc-200 p-4 text-sm sm:grid-cols-3">

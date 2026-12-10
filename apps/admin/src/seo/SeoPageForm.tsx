@@ -58,7 +58,7 @@ export function SeoPageForm({ categoryId, locationId, initial }: SeoPageFormProp
       <FormError error={Object.keys(errors).length > 0 ? null : save.error} />
       <label className="flex items-center gap-2 text-sm text-zinc-700">
         <input type="checkbox" name="enabled" defaultChecked={initial?.enabled ?? true} />
-        Use this text on the page (off: the template text shows)
+        Page enabled (off: the page answers 404)
       </label>
       <TextField
         label="Meta title"

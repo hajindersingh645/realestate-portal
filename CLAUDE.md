@@ -49,6 +49,7 @@ Verified lead marketplace for real estate (Chandigarh Tricity). Microservices mo
 - Draft a migration from entity changes: `pnpm --filter <service> migration:create --name <what>`, then `pnpm format`, read it, and add the class to `MIGRATIONS` in `orm.ts`
 - Run all services: `pnpm dev` (gateway :3000, identity-service :3001, catalog-service :3002, lead-service :3003, listing-service :3004, notification-service :3006, admin panel http://localhost:5174, dashboard http://localhost:5175)
 - identity-service calls catalog directly at `CATALOG_INTERNAL_URL` (`/internal/locations`), never through the gateway; lead-service and listing-service call identity at `IDENTITY_INTERNAL_URL` and catalog at `CATALOG_INTERNAL_URL`
+- Location pages (public): `GET /api/v1/catalog/pages/resolve?path=/flats-for-sale-in-mohali[/sector-70]` answers the page, a redirect (send it as 301) or 404; counts at `/api/v1/listing/listings/count`, `/api/v1/lead/requirements/count` and `/api/v1/professionals/count` (capped at 1000, `more: true` above). Categories and SEO overrides are edited in the admin under SEO
 - Blob storage (Azurite locally): `BLOB_CONNECTION_STRING`, `BLOB_PRIVATE_CONTAINER`, `BLOB_PUBLIC_CONTAINER` in listing-service (`listing-*`) and identity-service (`identity-*`); containers are created at start-up
 - In development the admin and the dashboard share the localhost refresh cookie: use a private window for one of them
 - Staff setup links are built from identity-service's `ADMIN_URL`; the admin copies the link from the panel and sends it by hand

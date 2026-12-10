@@ -44,6 +44,8 @@ export interface MyAccountView {
   experienceYears: number | null;
   specialisations: string[];
   licenseNumber: string | null;
+  /** Set only while the account is approved and has a logo. */
+  logoUrl: string | null;
   status: AccountStatus;
   areas: Area[];
   /** The latest staff reason, only while the account is rejected. */
@@ -185,6 +187,7 @@ interface AccountRow {
   experience_years: number | null;
   specialisations: string[];
   license_number: string | null;
+  logo_url: string | null;
   status: AccountStatus;
   areas: Area[];
   reject_reason: string | null;
@@ -195,7 +198,7 @@ export async function getMyAccount(em: Em, userId: string): Promise<MyAccountVie
   const rows = await sql<AccountRow>(
     em,
     `select a.id, a.type, a.display_name, a.slug, a.about, a.experience_years, a.specialisations,
-            a.license_number, a.status,
+            a.license_number, a.logo_url, a.status,
             coalesce((select json_agg(json_build_object('locationId', l.location_id, 'cityId', l.city_id)
                                       order by l.location_id)
                         from account_locations l where l.account_id = a.id), '[]') as areas,
@@ -218,6 +221,7 @@ export async function getMyAccount(em: Em, userId: string): Promise<MyAccountVie
     experienceYears: row.experience_years,
     specialisations: row.specialisations,
     licenseNumber: row.license_number,
+    logoUrl: row.logo_url,
     status: row.status,
     areas: row.areas,
     rejectReason: row.status === 'rejected' ? row.reject_reason : null,

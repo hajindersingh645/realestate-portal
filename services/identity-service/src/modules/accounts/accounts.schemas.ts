@@ -70,6 +70,7 @@ export const MyAccountView = Type.Object({
   experienceYears: Type.Union([Type.Integer(), Type.Null()]),
   specialisations: Type.Array(Type.String()),
   licenseNumber: Type.Union([Type.String(), Type.Null()]),
+  logoUrl: Type.Union([Type.String(), Type.Null()]),
   status: AccountStatusSchema,
   areas: Type.Array(Type.Object({ locationId: Type.String(), cityId: Type.String() })),
   rejectReason: Type.Union([Type.String(), Type.Null()]),
@@ -158,6 +159,7 @@ export const PublicProfessional = Type.Object({
   experienceYears: Nullable(Type.Integer()),
   specialisations: Type.Array(Type.String()),
   licenseNumber: Nullable(Type.String()),
+  logoUrl: Nullable(Type.String()),
   areas: Areas,
 });
 

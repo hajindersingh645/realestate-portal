@@ -4,6 +4,8 @@ import { Migration20261103143222_add_identity_schema } from '../migrations/Migra
 import { Migration20261103164706_staff_setup } from '../migrations/Migration20261103164706_staff_setup.js';
 import { Migration20261105070709_professional_accounts } from '../migrations/Migration20261105070709_professional_accounts.js';
 import { Migration20261105120000_account_review_indexes } from '../migrations/Migration20261105120000_account_review_indexes.js';
+import { Migration20261106120000_owner_side } from '../migrations/Migration20261106120000_owner_side.js';
+import { Migration20261107120000_account_logo } from '../migrations/Migration20261107120000_account_logo.js';
 import {
   Permission,
   Role,
@@ -48,6 +50,8 @@ export const MIGRATIONS = [
   Migration20261103164706_staff_setup,
   Migration20261105070709_professional_accounts,
   Migration20261105120000_account_review_indexes,
+  Migration20261106120000_owner_side,
+  Migration20261107120000_account_logo,
 ];
 
 export async function createIdentityOrm(clientUrl: string, schema: string): Promise<Orm> {

@@ -9,9 +9,19 @@ export const PATHS = {
   requirement: '/requirements/:id',
   editRequirement: '/requirements/:id/edit',
   myLeads: '/leads',
+  listings: '/listings',
+  newListing: '/listings/new',
+  listing: '/listings/:id',
+  editListing: '/listings/:id/edit',
+  enquiries: '/enquiries',
 } as const;
 
 /** `/requirements/:id` (and its edit page) for one requirement. */
 export function requirementPath(id: string, edit = false): string {
   return `${PATHS.requirements}/${id}${edit ? '/edit' : ''}`;
+}
+
+/** `/listings/:id` (and its edit page) for one listing. */
+export function listingPath(id: string, edit = false): string {
+  return `${PATHS.listings}/${id}${edit ? '/edit' : ''}`;
 }

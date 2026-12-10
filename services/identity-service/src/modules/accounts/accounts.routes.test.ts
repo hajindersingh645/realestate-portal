@@ -17,6 +17,7 @@ const view: service.MyAccountView = {
   experienceYears: null,
   specialisations: [],
   licenseNumber: null,
+  logoUrl: null,
   status: 'pending',
   areas: [{ locationId: AREA, cityId: AREA }],
   rejectReason: null,

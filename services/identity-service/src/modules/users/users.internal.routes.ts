@@ -1,6 +1,6 @@
-import { ErrorBody, type App, type Orm } from '@hanu/service-kit';
+import { ErrorBody, UuidListQuery, type App, type Orm } from '@hanu/service-kit';
 import { Type } from 'typebox';
-import { getUserForService } from './users.service.js';
+import { getUserForService, lookupUsers } from './users.service.js';
 
 const Params = Type.Object({ id: Type.String({ format: 'uuid' }) });
 const Response = Type.Object({
@@ -20,5 +20,26 @@ export function registerUserInternalRoutes(app: App, deps: { orm: Orm }): void {
       schema: { params: Params, response: { 200: Response, 400: ErrorBody, 404: ErrorBody } },
     },
     async (request) => await getUserForService(deps.orm.em.fork(), request.params.id),
+  );
+
+  app.get(
+    '/internal/users',
+    {
+      config: { public: true },
+      schema: {
+        querystring: UuidListQuery,
+        response: {
+          200: Type.Object({
+            data: Type.Array(
+              Type.Object({ id: Type.String(), name: Type.String(), phone: Type.String() }),
+            ),
+          }),
+          400: ErrorBody,
+        },
+      },
+    },
+    async (request) => ({
+      data: await lookupUsers(deps.orm.em.fork(), request.query.ids.split(',')),
+    }),
   );
 }

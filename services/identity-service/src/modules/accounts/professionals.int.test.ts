@@ -72,6 +72,7 @@ test('getProfessional, for an approved account, returns the public profile witho
     experienceYears: 5,
     specialisations: ['Plots'],
     licenseNumber: 'RERA-1',
+    logoUrl: null,
     areas: [{ locationId: SECTOR_70, cityId: MOHALI }],
   });
 });

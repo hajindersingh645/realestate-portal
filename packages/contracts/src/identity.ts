@@ -1,4 +1,4 @@
-export const REGISTERED_AS = ['buyer', 'professional', 'staff'] as const;
+export const REGISTERED_AS = ['buyer', 'owner', 'professional', 'staff'] as const;
 export type RegisteredAs = (typeof REGISTERED_AS)[number];
 
 export const USER_STATUSES = ['active', 'suspended', 'banned'] as const;

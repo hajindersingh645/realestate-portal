@@ -5,6 +5,7 @@ import { createCatalogOrm } from '../../orm.js';
 import { createLocation, deleteLocation } from '../locations/locations.service.js';
 import { createLookup } from '../lookups/lookups.service.js';
 import {
+  conversionsForCity,
   createUnitConversion,
   deleteUnitConversion,
   listUnitConversions,
@@ -151,4 +152,19 @@ test('deleteUnitConversion, when already deleted, throws NotFoundError', async (
   await deleteUnitConversion(orm.em.fork(), created.id, P);
 
   await expect(deleteUnitConversion(orm.em.fork(), created.id, P)).rejects.toThrow(NotFoundError);
+});
+
+test('conversionsForCity, with a default and a city factor, returns the city one, and the default elsewhere', async () => {
+  await createUnitConversion(orm.em.fork(), { unitId: marlaId, factor: 272.25 }, P);
+  await createUnitConversion(
+    orm.em.fork(),
+    { unitId: marlaId, locationId: cityId, factor: 225 },
+    P,
+  );
+
+  const here = await conversionsForCity(orm.em.fork(), cityId);
+  const elsewhere = await conversionsForCity(orm.em.fork(), randomUUID());
+
+  expect(here).toEqual([{ unitCode: 'marla', factor: 225 }]);
+  expect(elsewhere).toEqual([{ unitCode: 'marla', factor: 272.25 }]);
 });

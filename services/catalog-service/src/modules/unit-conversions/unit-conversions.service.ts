@@ -133,3 +133,19 @@ export async function deleteUnitConversion(em: Em, id: string, actor: Actor): Pr
     await emitReferenceChanged(tx, actor, 'unit_conversion', id, { action: 'deleted' });
   });
 }
+
+/** Factor per area-unit code for one city: the city's own row, else the default row. */
+export async function conversionsForCity(
+  em: Em,
+  cityId: string,
+): Promise<{ unitCode: string; factor: number }[]> {
+  return await sql<{ unitCode: string; factor: number }>(
+    em,
+    `select distinct on (l.code) l.code as "unitCode", u.factor::float8 as factor
+       from unit_conversions u
+       join lookups l on l.id = u.unit_id and l."group" = 'area_unit' and l.deleted_at is null
+      where u.deleted_at is null and (u.location_id = ? or u.location_id is null)
+      order by l.code, u.location_id nulls last`,
+    [cityId],
+  );
+}

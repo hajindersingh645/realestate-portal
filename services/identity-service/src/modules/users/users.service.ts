@@ -77,3 +77,15 @@ export async function getUserForService(em: Em, userId: string): Promise<Service
   if (row === undefined) throw new NotFoundError('User not found');
   return row;
 }
+
+/** Names and phones for other services, in one call. Deleted users are left out. */
+export async function lookupUsers(
+  em: Em,
+  ids: string[],
+): Promise<{ id: string; name: string; phone: string }[]> {
+  return await sql<{ id: string; name: string; phone: string }>(
+    em,
+    'select id, name, phone from users where id = any(?::uuid[]) and deleted_at is null',
+    [`{${ids.join(',')}}`],
+  );
+}

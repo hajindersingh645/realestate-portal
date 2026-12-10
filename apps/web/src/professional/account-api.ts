@@ -12,6 +12,8 @@ export interface MyAccount {
   experienceYears: number | null;
   specialisations: string[];
   licenseNumber: string | null;
+  /** Set only while the account is approved and has a logo. */
+  logoUrl: string | null;
   status: AccountStatus;
   areas: { locationId: string; cityId: string }[];
   rejectReason: string | null;

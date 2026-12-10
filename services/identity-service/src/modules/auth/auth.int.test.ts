@@ -7,6 +7,7 @@ import { AccountInactiveError, refreshSession, revokeSession } from '../sessions
 import { updateMe } from '../users/users.service.js';
 import { login, SignupDetailsRequiredError, startLogin, type AuthDeps } from './auth.service.js';
 import { syncPermissions } from '../../permissions-sync.js';
+import { effectivePermissions } from '../access/index.js';
 
 const DB_URL =
   process.env.TEST_IDENTITY_DATABASE_URL ??
@@ -136,6 +137,32 @@ test('login, for a new number as a professional, stores the side and the notice 
   );
   expect(user).toEqual({ registered_as: 'professional', notice_block_id: NOTICE, consented: true });
   expect(await sql(orm.em.fork(), 'select 1 from user_roles')).toHaveLength(0);
+});
+
+test('login, for a new number as an owner, stores the side and grants the owner role that can list but not post', async () => {
+  const code = await sendCode();
+
+  await login(
+    orm.em.fork(),
+    deps,
+    {
+      phone: PHONE,
+      code,
+      name: 'Gurpreet',
+      consent: true,
+      noticeBlockId: NOTICE,
+      registeredAs: 'owner',
+    },
+    client,
+  );
+
+  const [user] = await sql<{ id: string; registered_as: string }>(
+    orm.em.fork(),
+    'select id, registered_as from users',
+  );
+  expect(user?.registered_as).toBe('owner');
+  const perms = await effectivePermissions(orm.em.fork(), user?.id ?? '');
+  expect(perms).toEqual(['listing.create', 'listing.manage_own']);
 });
 
 test('login, for a new number with consent but no notice version, throws SignupDetailsRequiredError', async () => {

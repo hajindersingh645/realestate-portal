@@ -171,3 +171,52 @@ test('ProfessionalPage, for a buyer, explains that one number is one side and sh
   expect(await screen.findByText(/This number is registered as a buyer/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
 });
+
+test('LogoUploader, for a pending account, shows initials and uploads the chosen image', async () => {
+  signedIn(['profile.manage'], 'professional');
+  let uploaded = false;
+  const types: string[] = [];
+  server.use(
+    http.get('/api/v1/accounts/me', () =>
+      HttpResponse.json(account(uploaded ? { logoUrl: 'http://blob.test/logo.png' } : {})),
+    ),
+    http.put('/api/v1/accounts/me/logo', ({ request }) => {
+      types.push(request.headers.get('content-type') ?? '');
+      uploaded = true;
+      return HttpResponse.json({ logoUrl: null });
+    }),
+  );
+  renderApp('/professional');
+  const user = userEvent.setup();
+
+  expect(await screen.findByText('RR')).toBeInTheDocument();
+  await user.upload(
+    screen.getByLabelText(/Logo \(JPEG/),
+    new File([new Uint8Array([0xff, 0xd8, 0xff])], 'logo.jpg', { type: 'image/jpeg' }),
+  );
+
+  expect(await screen.findByRole('img', { name: 'Ravi Realty logo' })).toBeInTheDocument();
+  expect(types).toEqual(['image/jpeg']);
+});
+
+test('LogoUploader, when the upload is refused, shows the reason', async () => {
+  signedIn(['profile.manage'], 'professional');
+  server.use(
+    http.get('/api/v1/accounts/me', () => HttpResponse.json(account())),
+    http.put('/api/v1/accounts/me/logo', () =>
+      HttpResponse.json(
+        { error: { code: 'PAYLOAD_TOO_LARGE', message: 'File too large' } },
+        { status: 413 },
+      ),
+    ),
+  );
+  renderApp('/professional');
+  const user = userEvent.setup();
+
+  await user.upload(
+    await screen.findByLabelText(/Logo \(JPEG/),
+    new File([new Uint8Array([0xff, 0xd8, 0xff])], 'logo.jpg', { type: 'image/jpeg' }),
+  );
+
+  expect(await screen.findByText(/too large/i)).toBeInTheDocument();
+});

@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { useSession } from '../session/session-store';
 import { fakeToken, TEST_USER } from '../testing/tokens';
 import { server } from '../testing/server';
-import { api } from './client';
+import { api, apiBlob } from './client';
 import { ApiError } from './errors';
 
 beforeEach(() => {
@@ -107,4 +107,39 @@ test('api, for a 202 with an empty body, resolves to undefined', async () => {
   await expect(
     api('/auth/otp', { method: 'POST', body: { phone: '9815020001' } }),
   ).resolves.toBeUndefined();
+});
+
+test('api, with a file, sends the raw bytes with the file type and the token', async () => {
+  let seen: { type: string | null; auth: string | null; size: number } | undefined;
+  server.use(
+    http.put('/api/v1/logo', async ({ request }) => {
+      seen = {
+        type: request.headers.get('content-type'),
+        auth: request.headers.get('authorization'),
+        size: (await request.arrayBuffer()).byteLength,
+      };
+      return HttpResponse.json({ ok: true });
+    }),
+  );
+
+  await api('/logo', { method: 'PUT', file: new Blob([new Uint8Array(3)], { type: 'image/png' }) });
+
+  expect(seen).toEqual({ type: 'image/png', auth: expect.stringMatching(/^Bearer /), size: 3 });
+});
+
+test('apiBlob, for a private file, returns its bytes; for a 404, throws ApiError', async () => {
+  server.use(
+    http.get(
+      '/api/v1/photo',
+      () => new HttpResponse(new Uint8Array([1, 2]), { headers: { 'content-type': 'image/png' } }),
+    ),
+    http.get('/api/v1/gone', () =>
+      HttpResponse.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 }),
+    ),
+  );
+
+  const blob = await apiBlob('/photo');
+
+  expect(blob.size).toBe(2);
+  await expect(apiBlob('/gone')).rejects.toBeInstanceOf(ApiError);
 });

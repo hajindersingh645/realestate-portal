@@ -2,6 +2,7 @@ export const EXCHANGES = {
   catalog: 'catalog.events',
   identity: 'identity.events',
   lead: 'lead.events',
+  listing: 'listing.events',
   dlx: 'dlx.exchange',
 } as const;
 
@@ -17,6 +18,9 @@ export const ROUTING_KEYS = {
   accountSuspended: 'account.suspended',
   requirementApproved: 'requirement.approved',
   requirementRejected: 'requirement.rejected',
+  listingMediaUploaded: 'media.uploaded',
+  listingApproved: 'listing.approved',
+  listingRejected: 'listing.rejected',
   /** Published on each producing service's own exchange. */
   auditRecorded: 'audit.recorded',
 } as const;

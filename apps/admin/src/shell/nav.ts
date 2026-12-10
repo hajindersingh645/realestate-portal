@@ -9,6 +9,8 @@ import {
   MapPin,
   Ruler,
   ShieldCheck,
+  Copy,
+  House,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -39,6 +41,25 @@ export const NAV: NavGroup[] = [
         path: PATHS.requirements,
         icon: ClipboardList,
         permission: 'admin.lead.moderate',
+      },
+    ],
+  },
+  {
+    group: 'Listings',
+    items: [
+      {
+        label: 'Listings',
+        description: 'Approve, reject, hide and remove property listings',
+        path: PATHS.listings,
+        icon: House,
+        permission: 'admin.listing.moderate',
+      },
+      {
+        label: 'Duplicate flags',
+        description: 'Possible duplicate listings to check',
+        path: PATHS.listingFlags,
+        icon: Copy,
+        permission: 'admin.listing.moderate',
       },
     ],
   },

@@ -1,4 +1,4 @@
-import { loadConfig, type ServiceConfig } from '@hanu/service-kit';
+import { loadConfig, type BlobConfig, type ServiceConfig } from '@hanu/service-kit';
 
 export interface IdentityConfig extends ServiceConfig {
   /** Signs access tokens. Only identity-service holds it. */
@@ -9,6 +9,8 @@ export interface IdentityConfig extends ServiceConfig {
   adminUrl: string;
   /** catalog-service inside the network, for `/internal/*` questions (not through the gateway). */
   catalogInternalUrl: string;
+  /** Professional logos: private uploads, public copies while the account is approved. */
+  blob: BlobConfig;
 }
 
 export function loadIdentityConfig(env: NodeJS.ProcessEnv): IdentityConfig {
@@ -21,6 +23,15 @@ export function loadIdentityConfig(env: NodeJS.ProcessEnv): IdentityConfig {
   const catalogInternalUrl = env.CATALOG_INTERNAL_URL?.trim().replace(/\/+$/, '') ?? '';
   if (catalogInternalUrl === '')
     throw new Error('Missing environment variables: CATALOG_INTERNAL_URL');
+  const blob = {
+    connectionString: env.BLOB_CONNECTION_STRING?.trim() ?? '',
+    privateContainer: env.BLOB_PRIVATE_CONTAINER?.trim() ?? '',
+    publicContainer: env.BLOB_PUBLIC_CONTAINER?.trim() ?? '',
+  };
+  if (Object.values(blob).includes(''))
+    throw new Error(
+      'Missing environment variables: BLOB_CONNECTION_STRING, BLOB_PRIVATE_CONTAINER, BLOB_PUBLIC_CONTAINER',
+    );
   if (otpSecret.length < 32) throw new Error('OTP_SECRET must be at least 32 characters');
   return {
     ...base,
@@ -28,5 +39,6 @@ export function loadIdentityConfig(env: NodeJS.ProcessEnv): IdentityConfig {
     otpSecret,
     adminUrl,
     catalogInternalUrl,
+    blob,
   };
 }

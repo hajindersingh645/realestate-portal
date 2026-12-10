@@ -5,6 +5,7 @@ import { buildTestApp } from '../../test-app.js';
 import * as service from './account-review.service.js';
 
 vi.mock('./account-review.service.js');
+vi.mock('./logo.service.js');
 
 const ID = '7f1f7f0e-7d5c-4a3e-9b1e-2a8f5a1f6c02';
 const view: service.StaffAccountView = {

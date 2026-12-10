@@ -6,7 +6,7 @@ export interface SignupDetails {
   name: string;
   consent: true;
   noticeBlockId: string;
-  registeredAs: 'buyer' | 'professional';
+  registeredAs: (typeof SIDES)[number]['value'];
 }
 
 export interface SignupDetailsFormProps {
@@ -17,6 +17,7 @@ export interface SignupDetailsFormProps {
 
 const SIDES = [
   { value: 'buyer', label: "I'm buying or renting" },
+  { value: 'owner', label: "I'm selling or renting out my own property" },
   { value: 'professional', label: "I'm a real estate professional" },
 ] as const;
 
@@ -38,7 +39,7 @@ export function SignupDetailsForm({ error, pending, onSubmit }: SignupDetailsFor
       name: textOf(form, 'name'),
       consent: true,
       noticeBlockId: notice.id,
-      registeredAs: form.get('side') === 'professional' ? 'professional' : 'buyer',
+      registeredAs: SIDES.find((s) => s.value === form.get('side'))?.value ?? 'buyer',
     });
   }
 

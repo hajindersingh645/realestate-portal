@@ -1,6 +1,10 @@
 import { NotFoundPage, RequireSession } from '@hanu/web-kit';
 import { Route, Routes } from 'react-router';
 import { SignInPage } from './auth/SignInPage';
+import { EnquiriesPage } from './enquiries/EnquiriesPage';
+import { ListingDetailPage } from './listings/ListingDetailPage';
+import { ListingEditPage } from './listings/ListingEditPage';
+import { MyListingsPage } from './listings/MyListingsPage';
 import { PATHS } from './paths';
 import { MyLeadsPage } from './leads/MyLeadsPage';
 import { ProfessionalPage } from './professional/ProfessionalPage';
@@ -26,6 +30,11 @@ export function AppRoutes() {
           <Route path={PATHS.requirement} element={<RequirementDetailPage />} />
           <Route path={PATHS.editRequirement} element={<RequirementEditPage />} />
           <Route path={PATHS.myLeads} element={<MyLeadsPage />} />
+          <Route path={PATHS.listings} element={<MyListingsPage />} />
+          <Route path={PATHS.newListing} element={<ListingEditPage />} />
+          <Route path={PATHS.listing} element={<ListingDetailPage />} />
+          <Route path={PATHS.editListing} element={<ListingEditPage />} />
+          <Route path={PATHS.enquiries} element={<EnquiriesPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage homePath={PATHS.home} />} />

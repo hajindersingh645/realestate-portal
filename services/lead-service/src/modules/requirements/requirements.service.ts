@@ -16,7 +16,7 @@ import {
   type Area,
   type Em,
 } from '@hanu/service-kit';
-import { findContactDetails } from './contact-check.js';
+import { findContactDetails } from '@hanu/service-kit';
 import type { MyRequirement, RequirementInput, RequirementUpdate } from './requirements.schemas.js';
 
 export interface RequirementDeps {

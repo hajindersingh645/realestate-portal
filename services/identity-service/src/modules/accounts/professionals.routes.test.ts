@@ -15,6 +15,7 @@ const profile: service.PublicProfessional = {
   experienceYears: 8,
   specialisations: ['Plots'],
   licenseNumber: null,
+  logoUrl: null,
   areas: [{ locationId: CITY, cityId: CITY }],
 };
 

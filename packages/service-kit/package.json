@@ -8,6 +8,7 @@
     "./testing": "./src/testing.ts"
   },
   "dependencies": {
+    "@azure/storage-blob": "12.34.0",
     "@fastify/type-provider-typebox": "^6.1.0",
     "@hanu/contracts": "workspace:*",
     "@mikro-orm/core": "7.2.4",

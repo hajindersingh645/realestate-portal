@@ -1,4 +1,4 @@
-import { actorOf, ErrorBody, type App, type Orm } from '@hanu/service-kit';
+import { actorOf, ErrorBody, type App, type BlobStore, type Orm } from '@hanu/service-kit';
 import {
   AccountIdParams,
   DecisionBody,
@@ -14,11 +14,12 @@ import {
   getAccountForStaff,
   listAccountsForStaff,
 } from './account-review.service.js';
+import { syncLogo } from './logo.service.js';
 
 /** Staff approvals. Every route needs `admin.account.review`. */
 export function registerAccountReviewRoutes(
   app: App,
-  deps: { orm: Orm; serviceName: string },
+  deps: { orm: Orm; blob: BlobStore; serviceName: string },
 ): void {
   const config = { permission: 'admin.account.review' };
   const denied = { 401: ErrorBody, 403: ErrorBody };
@@ -76,13 +77,17 @@ export function registerAccountReviewRoutes(
         },
       },
     },
-    async (request) =>
-      await decideAccount(
+    async (request) => {
+      const decided = await decideAccount(
         deps.orm.em.fork(),
         actorOf(request, deps.serviceName),
         request.params.id,
         request.body.action,
         request.body.reason,
-      ),
+      );
+      // After the commit: the logo's public copy follows the new status (hourly job retries).
+      await syncLogo(deps.orm.em.fork(), deps.blob, request.params.id);
+      return decided;
+    },
   );
 }

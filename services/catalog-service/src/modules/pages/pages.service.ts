@@ -1,4 +1,5 @@
 import { sql, type Em } from '@hanu/service-kit';
+import { currentLocalitySlug, currentPrefixAndCity } from './aliases.js';
 import type { Faq } from './seo-page.entity.js';
 import type { PageViewType, ResolutionType } from './pages.schemas.js';
 
@@ -108,11 +109,33 @@ function toPage(row: Row): PageViewType {
   };
 }
 
-/** What the front end renders at `path`, or undefined for a 404. */
+/**
+ * The current path for a path written with old slugs, if that page is live; else undefined.
+ * Aliases point at the entity, not the next slug, so a chain of renames is one hop and cannot loop.
+ */
+async function renamedPath(
+  em: Em,
+  first: string,
+  locality: string | null,
+): Promise<string | undefined> {
+  const current = await currentPrefixAndCity(em, first);
+  if (current === undefined) return undefined;
+  const newFirst = `${current.prefix}-${current.citySlug}`;
+  const newLocality =
+    locality === null ? null : await currentLocalitySlug(em, current.cityId, locality);
+  if (newLocality === undefined) return undefined;
+  if (newFirst === first && newLocality === locality) return undefined;
+  const target = await findPage(em, newFirst, newLocality);
+  if (target === undefined || target.enabled === false) return undefined;
+  return toPage(target).path;
+}
+
+/** What the front end renders at `path`: a page, a redirect to the renamed page, or undefined (404). */
 export async function resolvePage(em: Em, path: string): Promise<ResolutionType | undefined> {
   const parts = splitPath(path);
   if (parts === null) return undefined;
   const row = await findPage(em, parts[0], parts[1]);
-  if (row === undefined || row.enabled === false) return undefined;
-  return toPage(row);
+  if (row !== undefined) return row.enabled === false ? undefined : toPage(row);
+  const to = await renamedPath(em, parts[0], parts[1]);
+  return to === undefined ? undefined : { type: 'redirect', to };
 }

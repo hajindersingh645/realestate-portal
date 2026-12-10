@@ -27,7 +27,7 @@ export class Location {
   @Property({ type: 'text' })
   name!: string;
 
-  /** Never changes after creation in this phase: page URLs are built from it. */
+  /** Page URLs are built from it; a rename leaves a `slug_aliases` row that redirects. */
   @Property({ type: 'text' })
   slug!: string;
 

@@ -128,12 +128,26 @@ test('POST /admin/locations, when the slug is taken, returns 409', async () => {
   expect(res.statusCode).toBe(409);
 });
 
-test('PATCH /admin/locations/:id, when trying to change the slug, ignores it and needs another field', async () => {
+test('PATCH /admin/locations/:id, with a new slug, passes it to the service', async () => {
+  vi.mocked(service.updateLocation).mockResolvedValue({ ...city, slug: 'sas-nagar' });
+
   const res = await buildApp({ orm, config }).inject({
     method: 'PATCH',
     url: `/admin/locations/${CITY_ID}`,
     headers: await auth(),
-    payload: { slug: 'new-slug' },
+    payload: { slug: 'sas-nagar' },
+  });
+
+  expect(res.statusCode).toBe(200);
+  expect(vi.mocked(service.updateLocation).mock.calls[0]?.[2]).toEqual({ slug: 'sas-nagar' });
+});
+
+test('PATCH /admin/locations/:id, when trying to change the code, ignores it and needs another field', async () => {
+  const res = await buildApp({ orm, config }).inject({
+    method: 'PATCH',
+    url: `/admin/locations/${CITY_ID}`,
+    headers: await auth(),
+    payload: { code: 'PB' },
   });
 
   expect(res.statusCode).toBe(400);

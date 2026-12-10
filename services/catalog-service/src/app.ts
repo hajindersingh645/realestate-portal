@@ -13,7 +13,7 @@ import {
   registerLocationRoutes,
 } from './modules/locations/index.js';
 import { registerLookupRoutes } from './modules/lookups/index.js';
-import { registerPageRoutes } from './modules/pages/index.js';
+import { registerPageRoutes, registerSeoRoutes } from './modules/pages/index.js';
 import {
   registerPropertyTypeInternalRoutes,
   registerPropertyTypeRoutes,
@@ -42,6 +42,7 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   registerReferenceRoutes(app, { orm: deps.orm, platform: deps.config.platform });
   registerPageRoutes(app, { orm: deps.orm });
   registerCategoryRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
+  registerSeoRoutes(app, { orm: deps.orm, serviceName: deps.config.serviceName });
   registerContentBlockRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,

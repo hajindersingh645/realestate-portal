@@ -15,7 +15,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
     a: (tagName, attribs) => {
       const out: sanitizeHtml.Attributes = {};
       if (attribs.href !== undefined) out.href = attribs.href;
-      if (attribs.href?.startsWith('https://') === true) out.rel = 'nofollow noopener';
+      if (/^https:\/\//i.test(attribs.href ?? '')) out.rel = 'nofollow noopener';
       return { tagName, attribs: out };
     },
   },

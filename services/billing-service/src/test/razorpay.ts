@@ -20,12 +20,22 @@ export interface FakePayment {
   currency: string;
   status: string;
   method: string;
+  token_id?: string;
 }
 
 export function fakeGateway() {
   const payments = new Map<string, FakePayment>();
   const requirements = new Map<string, { buyerId: string; status: string }>();
-  const created: { amount: number; currency: string; receipt: string }[] = [];
+  const created: {
+    amount: number;
+    currency: string;
+    receipt: string;
+    customer_id?: string;
+    token?: { max_amount: number };
+  }[] = [];
+  const debits: { order_id: string; amount: number; token: string }[] = [];
+  const deletedTokens: string[] = [];
+  const state = { debitFails: false };
 
   const fetchFake = vi.fn((url: string, init?: RequestInit) => {
     const { hostname, pathname } = new URL(url);
@@ -34,6 +44,19 @@ export function fakeGateway() {
       return Promise.resolve(
         found === undefined ? new Response(null, { status: 404 }) : Response.json(found),
       );
+    }
+    if (pathname === '/v1/customers') {
+      return Promise.resolve(Response.json({ id: 'cust_1' }));
+    }
+    if (pathname === '/v1/payments/create/recurring') {
+      debits.push(JSON.parse(init?.body as string) as (typeof debits)[number]);
+      return Promise.resolve(
+        state.debitFails ? new Response(null, { status: 400 }) : Response.json({}),
+      );
+    }
+    if (init?.method === 'DELETE') {
+      deletedTokens.push(pathname.split('/').at(-1) ?? '');
+      return Promise.resolve(Response.json({ deleted: true }));
     }
     if (pathname === '/v1/orders' && init?.method === 'POST') {
       created.push(JSON.parse(init.body as string) as (typeof created)[number]);
@@ -66,7 +89,7 @@ export function fakeGateway() {
     return payment;
   }
 
-  return { pay, requirements, created, fetch: fetchFake };
+  return { pay, requirements, created, debits, deletedTokens, state, fetch: fetchFake };
 }
 
 /** The webhook body Razorpay sends for a payment, with its signature. */

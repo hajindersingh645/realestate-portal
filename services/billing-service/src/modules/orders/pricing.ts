@@ -8,6 +8,8 @@ import {
   type Em,
 } from '@hanu/service-kit';
 
+import type { MandateRequest } from '../mandates/index.js';
+
 export interface Buyer {
   userId: string;
   accountId?: string;
@@ -22,7 +24,7 @@ export interface BillingDetails {
 }
 
 export type OrderInput = { billingDetails: BillingDetails } & (
-  | { type: 'subscription'; planPriceId: string }
+  | { type: 'subscription'; planPriceId: string; autoRenew?: MandateRequest }
   | { type: 'point_pack'; packId: string }
   | { type: 'requirement_fee'; requirementId: string }
 );

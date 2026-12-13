@@ -52,6 +52,10 @@ export class Order {
   @Property({ type: 'text', nullable: true })
   gatewayOrderId?: string;
 
+  /** Set before an automatic debit is asked for, so it is asked for once. */
+  @Property({ type: 'Date', nullable: true })
+  debitRequestedAt?: Date;
+
   @Property({ type: 'Date', defaultRaw: 'now()' })
   createdAt = new Date();
 }

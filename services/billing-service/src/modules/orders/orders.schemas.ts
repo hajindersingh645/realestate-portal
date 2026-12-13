@@ -10,7 +10,18 @@ const billingDetails = Type.Object({
 });
 
 export const OrderBody = Type.Union([
-  Type.Object({ type: Type.Literal('subscription'), planPriceId: Uuid, billingDetails }),
+  Type.Object({
+    type: Type.Literal('subscription'),
+    planPriceId: Uuid,
+    billingDetails,
+    autoRenew: Type.Optional(
+      Type.Object({
+        method: Type.Union([Type.Literal('card'), Type.Literal('upi')]),
+        email: Type.String({ format: 'email', maxLength: 200 }),
+        phone: Type.String({ pattern: '^\\+?[0-9]{10,15}$' }),
+      }),
+    ),
+  }),
   Type.Object({ type: Type.Literal('point_pack'), packId: Uuid, billingDetails }),
   Type.Object({ type: Type.Literal('requirement_fee'), requirementId: Uuid, billingDetails }),
 ]);
@@ -23,6 +34,8 @@ export const Checkout = Type.Object({
   keyId: Type.String(),
   amount: Type.String(),
   currency: Type.String(),
+  /** Set when checkout must also authorise a mandate. */
+  customerId: Type.Optional(Type.String()),
 });
 export const IdParams = Type.Object({ id: Uuid });
 export const VerifyBody = Type.Object({

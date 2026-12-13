@@ -1,3 +1,5 @@
+import { Migration20261213180000_mandates } from '../migrations/Migration20261213180000_mandates.js';
+import { PaymentMandate } from './modules/mandates/index.js';
 import { createOrm, type Orm } from '@hanu/service-kit';
 import { Migration20261213100000_init } from '../migrations/Migration20261213100000_init.js';
 import { Migration20261213110000_billing_schema } from '../migrations/Migration20261213110000_billing_schema.js';
@@ -13,6 +15,7 @@ export const ENTITIES = [
   PlanPrice,
   PointPack,
   Subscription,
+  PaymentMandate,
   PointLot,
   PointLedger,
   Charge,
@@ -28,6 +31,7 @@ export const MIGRATIONS = [
   Migration20261213100000_init,
   Migration20261213110000_billing_schema,
   Migration20261213120000_invoice_immutable,
+  Migration20261213180000_mandates,
 ];
 
 export async function createBillingOrm(clientUrl: string, schema: string): Promise<Orm> {

@@ -2,6 +2,7 @@ import { EXCHANGES, ROUTING_KEYS, type OrderPaidPayload } from '@hanu/contracts'
 import { audit, outboxAdd, sql, uuidv7, type Actor, type Em } from '@hanu/service-kit';
 import type { GatewayPayment } from '../../razorpay.js';
 import { issueInvoice, type Invoiced } from '../invoices/index.js';
+import { applyMandate } from '../mandates/index.js';
 import { creditPurchase, startSubscription } from '../wallet/index.js';
 
 export type PaidResult = 'paid' | 'already' | 'pending' | 'mismatch' | 'duplicate';
@@ -115,6 +116,7 @@ export async function markPaid(
         months: order.item.months,
         limits: order.item.limits,
       });
+      await applyMandate(tx, order.id, accountId, payment.token_id);
     } else if (order.purpose === 'point_pack') {
       await creditPurchase(tx, { accountId, orderId: order.id, points: order.item.points });
     }

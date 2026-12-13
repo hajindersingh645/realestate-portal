@@ -14,5 +14,8 @@ export function staff(): Actor {
 }
 
 export async function truncateCatalogue(em: Em): Promise<void> {
-  await sql(em, 'truncate plans, plan_prices, point_packs, subscriptions, outbox_events cascade');
+  await sql(
+    em,
+    'truncate plans, plan_prices, point_packs, subscriptions, payment_mandates, outbox_events cascade',
+  );
 }

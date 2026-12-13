@@ -1,4 +1,9 @@
-import { EXCHANGES, ROUTING_KEYS, type InvoiceIssuedPayload } from '@hanu/contracts';
+import {
+  EXCHANGES,
+  ROUTING_KEYS,
+  type InvoiceIssuedPayload,
+  type AccountDecisionPayload,
+} from '@hanu/contracts';
 import {
   assertExchanges,
   connectRabbit,
@@ -9,7 +14,8 @@ import {
 import { buildApp, ordersConfig } from './app.js';
 import { config } from './config.js';
 import { renderMissingInvoices, storeInvoicePdf } from './modules/invoices/index.js';
-import { reconcileOrders } from './modules/orders/index.js';
+import { cancelForAccount } from './modules/mandates/index.js';
+import { reconcileOrders, renewSubscriptions } from './modules/orders/index.js';
 import { createBillingOrm } from './orm.js';
 
 const orm = await createBillingOrm(config.databaseUrl, config.dbSchema);
@@ -49,6 +55,34 @@ const invoices = await subscribe<InvoiceIssuedPayload>({
   },
 });
 
+// A suspended account is never debited.
+const suspensions = await subscribe<AccountDecisionPayload>({
+  orm,
+  connection,
+  queue: 'billing-service.account.suspended',
+  exchange: EXCHANGES.identity,
+  keys: [ROUTING_KEYS.accountSuspended],
+  handler: async (envelope, em) => {
+    await cancelForAccount(em, envelope.payload.accountId);
+  },
+  onError: (error) => {
+    app.log.error({ err: error }, 'messaging error');
+  },
+});
+
+// Hourly, so a restart cannot skip a day. Does nothing unless the renewal mode is `auto`.
+async function renew(): Promise<void> {
+  const onError = (error: unknown) => {
+    app.log.error({ err: error }, 'renewal failed');
+  };
+  try {
+    await renewSubscriptions(orm.em.fork(), ordersConfig(config), onError);
+  } catch (error) {
+    onError(error);
+  }
+}
+const renewTimer = setInterval(() => void renew(), 60 * 60 * 1000);
+
 // Every 5 minutes: orders the webhook and the browser both missed, and invoices without a PDF. Safe on every instance.
 async function reconcile(): Promise<void> {
   const onError = (error: unknown) => {
@@ -70,6 +104,8 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   app.log.info({ signal }, 'shutting down');
   clearInterval(reconcileTimer);
+  clearInterval(renewTimer);
+  await suspensions.close();
   await app.close();
   await invoices.close();
   await relay.stop();

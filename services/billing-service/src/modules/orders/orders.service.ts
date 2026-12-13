@@ -11,11 +11,13 @@ import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import type { RazorpayKeys } from '../../load-config.js';
 import {
+  createCustomer,
   createGatewayOrder,
   fetchOrderPayments,
   fetchPayment,
   signatureMatches,
 } from '../../razorpay.js';
+import { autoRenewOpen, cancelByToken, recordConsent } from '../mandates/index.js';
 import { markPaid } from './mark-paid.js';
 import { itemId, price, splitTax, type Buyer, type OrderInput } from './pricing.js';
 
@@ -34,6 +36,7 @@ export interface Checkout {
   keyId: string;
   amount: string;
   currency: string;
+  customerId?: string;
 }
 
 export class PaymentsUnavailableError extends AppError {
@@ -135,6 +138,10 @@ export async function createOrder(
   input: OrderInput,
 ): Promise<Checkout> {
   const keys = keysOf(config);
+  const mandate = input.type === 'subscription' ? input.autoRenew : undefined;
+  if (mandate !== undefined && !(await autoRenewOpen(em))) {
+    throw new ConflictError('Automatic renewal is not available');
+  }
   const orderId = await findOrCreate(em, config, buyer, idempotencyKey, input);
   // The row lock is held across the gateway call, so a retry cannot open a second gateway order.
   return await em.transactional(async (tx) => {
@@ -146,18 +153,49 @@ export async function createOrder(
     );
     if (order === undefined) throw new NotFoundError('Order not found');
     let { gatewayOrderId } = order;
+    let customerId: string | undefined;
     if (gatewayOrderId === null) {
+      let authorise = {};
+      if (mandate !== undefined && buyer.accountId !== undefined) {
+        customerId = await createCustomer(keys, {
+          name: input.billingDetails.name,
+          email: mandate.email,
+          contact: mandate.phone,
+        });
+        authorise = {
+          customer_id: customerId,
+          method: mandate.method,
+          token: { max_amount: Number(order.total), frequency: 'as_presented' },
+        };
+        await recordConsent(tx, {
+          ...mandate,
+          accountId: buyer.accountId,
+          userId: buyer.userId,
+          orderId,
+          gatewayCustomerId: customerId,
+          maxAmount: order.total,
+        });
+      }
       gatewayOrderId = await createGatewayOrder(keys, {
         amount: Number(order.total),
         currency: order.currency,
         receipt: orderId,
+        ...authorise,
       });
       await sql(tx, 'update orders set gateway_order_id = ? where id = ?', [
         gatewayOrderId,
         orderId,
       ]);
+    } else if (mandate !== undefined) {
+      const [kept] = await sql<{ id: string }>(
+        tx,
+        'select gateway_customer_id as id from payment_mandates where order_id = ?',
+        [orderId],
+      );
+      customerId = kept?.id;
     }
     return {
+      ...(customerId === undefined ? {} : { customerId }),
       orderId,
       gatewayOrderId,
       keyId: keys.keyId,
@@ -213,6 +251,13 @@ const WebhookBody = Type.Object({
   }),
 });
 const PAID_EVENTS = new Set(['payment.captured', 'order.paid']);
+const TokenBody = Type.Object({
+  event: Type.String(),
+  payload: Type.Object({
+    token: Type.Object({ entity: Type.Object({ id: Type.String() }) }),
+  }),
+});
+const WITHDRAWN = new Set(['token.cancelled', 'token.rejected', 'token.paused']);
 
 /**
  * The signature is checked over the exact bytes received. The event is remembered in the same
@@ -228,6 +273,11 @@ export async function handleWebhook(
     throw new ValidationError('Invalid webhook signature');
   }
   const parsed: unknown = JSON.parse(delivery.body);
+  if (Value.Check(TokenBody, parsed) && WITHDRAWN.has(parsed.event)) {
+    // Safe to repeat: a cancelled mandate stays cancelled.
+    await cancelByToken(em, parsed.payload.token.entity.id);
+    return 'handled';
+  }
   if (!Value.Check(WebhookBody, parsed) || !PAID_EVENTS.has(parsed.event)) return 'ignored';
   const payment = parsed.payload.payment.entity;
   return await em.transactional(async (tx) => {

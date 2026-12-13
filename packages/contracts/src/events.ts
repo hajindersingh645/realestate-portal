@@ -1,4 +1,5 @@
 export const EXCHANGES = {
+  billing: 'billing.events',
   catalog: 'catalog.events',
   identity: 'identity.events',
   lead: 'lead.events',

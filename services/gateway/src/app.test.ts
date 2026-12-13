@@ -19,16 +19,18 @@ test('GET /health, always, returns ok with security headers', async () => {
   expect(res.headers['x-content-type-options']).toBe('nosniff');
 });
 
-test.each(['/api/v1/catalog/internal/charges', '/api/v1/catalog/INTERNAL/x', '/internal/x'])(
-  'a request to %s, always, returns 404 without contacting an upstream',
-  async (url) => {
-    const app = await build();
+test.each([
+  '/api/v1/catalog/internal/charges',
+  '/api/v1/billing/internal/charges',
+  '/api/v1/catalog/INTERNAL/x',
+  '/internal/x',
+])('a request to %s, always, returns 404 without contacting an upstream', async (url) => {
+  const app = await build();
 
-    const res = await app.inject({ method: 'GET', url });
+  const res = await app.inject({ method: 'GET', url });
 
-    expect(res.statusCode).toBe(404);
-  },
-);
+  expect(res.statusCode).toBe(404);
+});
 
 test('one client, after exceeding the rate limit, receives 429', async () => {
   const app = await build(2);

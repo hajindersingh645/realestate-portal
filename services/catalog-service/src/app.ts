@@ -12,7 +12,7 @@ import {
   registerLocationInternalRoutes,
   registerLocationRoutes,
 } from './modules/locations/index.js';
-import { registerLookupRoutes } from './modules/lookups/index.js';
+import { registerLookupInternalRoutes, registerLookupRoutes } from './modules/lookups/index.js';
 import { registerPageRoutes, registerSeoRoutes } from './modules/pages/index.js';
 import {
   registerPropertyTypeInternalRoutes,
@@ -49,6 +49,7 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
     platform: deps.config.platform,
   });
   registerLocationInternalRoutes(app, { orm: deps.orm });
+  registerLookupInternalRoutes(app, { orm: deps.orm });
   registerPropertyTypeInternalRoutes(app, { orm: deps.orm });
   registerUnitConversionInternalRoutes(app, { orm: deps.orm });
   return app;

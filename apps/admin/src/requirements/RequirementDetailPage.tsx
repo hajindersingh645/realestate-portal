@@ -11,6 +11,7 @@ import {
   useRequirement,
   useRequirementDecision,
 } from './requirements-api';
+import { RequirementLeads } from './RequirementLeads';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import { useReferenceNames } from './useReferenceNames';
 
@@ -88,6 +89,7 @@ export function RequirementDetailPage() {
         <h2 className="text-sm font-semibold">Notes</h2>
         <p className="whitespace-pre-line text-sm text-zinc-700">{r.notes ?? '—'}</p>
       </section>
+      {r.unlockCount > 0 ? <RequirementLeads requirementId={r.id} /> : null}
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">History</h2>
         <ol aria-label="History" className="flex flex-col gap-2">

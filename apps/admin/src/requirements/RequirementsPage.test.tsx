@@ -150,3 +150,40 @@ test('RequirementDetail, rejecting, needs a reason and shows a 409 message', asy
   expect(await within(dialog).findByText(/Someone already decided/)).toBeInTheDocument();
   expect(sent).toEqual([{ action: 'reject', reason: 'Remove the phone number' }]);
 });
+
+test('a requirement that was unlocked, shows each account’s progress without private notes', async () => {
+  setup();
+  server.use(
+    http.get(`/api/v1/lead/admin/requirements/${ID}`, () =>
+      HttpResponse.json(detail({ status: 'live', unlockCount: 1, maxUnlocks: 5 })),
+    ),
+    http.get(`/api/v1/lead/admin/requirements/${ID}/leads`, () =>
+      HttpResponse.json({
+        data: [
+          {
+            unlockId: 'u-1',
+            accountId: 'a-1',
+            accountName: 'Gill Estates',
+            unlockedAt: '2026-11-06T07:00:00.000Z',
+            stage: 'lost',
+            events: [
+              {
+                stage: 'lost',
+                lostReasonCode: 'budget_mismatch',
+                note: 'Too low',
+                userId: 'u2',
+                createdAt: '2026-11-07T07:00:00.000Z',
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  );
+  renderApp(`/requirements/${ID}`);
+
+  const list = await screen.findByRole('list', { name: 'Leads' });
+
+  expect(await within(list).findByText('Gill Estates')).toBeInTheDocument();
+  expect(within(list).getByText(/Lost · budget mismatch · Too low/)).toBeInTheDocument();
+});

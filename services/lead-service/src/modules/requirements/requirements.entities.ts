@@ -133,6 +133,10 @@ export class LeadUnlock {
   @Property({ type: 'text', nullable: true })
   chargeSource?: string;
 
+  /** Moved forward by the account; see the pipeline module. */
+  @Property({ type: 'text' })
+  pipelineStage = 'new';
+
   @Property({ type: 'Date' })
   unlockedAt = new Date();
 }

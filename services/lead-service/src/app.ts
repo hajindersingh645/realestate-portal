@@ -1,5 +1,6 @@
 import { createApp, registerAuth, sql, type App, type Orm } from '@hanu/service-kit';
 import type { LeadConfig } from './load-config.js';
+import { registerPipelineRoutes } from './modules/pipeline/index.js';
 import { registerLeadRoutes } from './modules/leads/index.js';
 import { registerModerationRoutes } from './modules/moderation/index.js';
 import { registerRequirementRoutes } from './modules/requirements/index.js';
@@ -29,6 +30,11 @@ export function buildApp(deps: { orm: Orm; config: LeadConfig }): App {
     serviceName: deps.config.serviceName,
     identityUrl: deps.config.identityInternalUrl,
     billingUrl: deps.config.billingInternalUrl,
+  });
+  registerPipelineRoutes(app, {
+    orm: deps.orm,
+    identityUrl: deps.config.identityInternalUrl,
+    catalogUrl: deps.config.catalogInternalUrl,
   });
   registerModerationRoutes(app, {
     orm: deps.orm,

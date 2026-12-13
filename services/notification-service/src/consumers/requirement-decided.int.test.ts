@@ -59,7 +59,11 @@ async function handle(envelope: EventEnvelope<RequirementDecisionPayload>): Prom
 
 test.each([
   ['live', null, 'is approved and live. Verified property experts can now contact you.'],
-  ['pending_payment', null, 'is approved. It goes live once payment opens; we will let you know.'],
+  [
+    'pending_payment',
+    null,
+    'is approved. Pay the posting fee from your dashboard to make it live.',
+  ],
   [
     'rejected',
     'Remove the phone number',

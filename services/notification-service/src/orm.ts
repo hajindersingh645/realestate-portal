@@ -3,6 +3,7 @@ import { Migration20261103150000_init } from '../migrations/Migration20261103150
 import { Migration20261103160313_add_notification_schema } from '../migrations/Migration20261103160313_add_notification_schema.js';
 import { Migration20261105130000_account_decision_templates } from '../migrations/Migration20261105130000_account_decision_templates.js';
 import { Migration20261106110000_requirement_decision_templates } from '../migrations/Migration20261106110000_requirement_decision_templates.js';
+import { Migration20261213150000_pay_fee_template } from '../migrations/Migration20261213150000_pay_fee_template.js';
 import { Migration20261213100000_lead_unlocked_template } from '../migrations/Migration20261213100000_lead_unlocked_template.js';
 import { Migration20261107110000_listing_decision_templates } from '../migrations/Migration20261107110000_listing_decision_templates.js';
 import { Notification } from './modules/delivery/index.js';
@@ -20,6 +21,7 @@ export const MIGRATIONS = [
   Migration20261106110000_requirement_decision_templates,
   Migration20261107110000_listing_decision_templates,
   Migration20261213100000_lead_unlocked_template,
+  Migration20261213150000_pay_fee_template,
 ];
 
 export async function createNotificationOrm(clientUrl: string, schema: string): Promise<Orm> {

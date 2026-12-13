@@ -11,6 +11,7 @@ import {
   decideRequirement,
   getRequirementForStaff,
   listRequirementsForStaff,
+  requirementForBilling,
 } from './moderation.service.js';
 
 const Status = Type.Unsafe<RequirementStatus>(Type.String({ enum: [...REQUIREMENT_STATUSES] }));
@@ -102,6 +103,23 @@ export function registerModerationRoutes(
       },
     },
     async (request) => await listRequirementsForStaff(em(), request.query),
+  );
+
+  /** Asked by billing. `public` here; the gateway refuses every `/internal` path. */
+  app.get(
+    '/internal/requirements/:id',
+    {
+      config: { public: true },
+      schema: {
+        params: Params,
+        response: {
+          200: Type.Object({ buyerId: Type.String(), status: Type.String() }),
+          400: ErrorBody,
+          404: ErrorBody,
+        },
+      },
+    },
+    async (request) => await requirementForBilling(em(), request.params.id),
   );
 
   // Before `/:id`, so "counts" is not read as an id.

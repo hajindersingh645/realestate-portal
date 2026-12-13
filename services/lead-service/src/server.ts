@@ -23,6 +23,7 @@ await assertExchanges(connection, [EXCHANGES.lead, EXCHANGES.identity]);
 const messaging = await startMessaging({
   orm,
   connection,
+  serviceName: config.serviceName,
   onError: (error) => {
     app.log.error({ err: error }, 'messaging error');
   },

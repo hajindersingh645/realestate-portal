@@ -1,4 +1,5 @@
 import {
+  type OrderPaidPayload,
   EXCHANGES,
   REQUIREMENT_STATUSES,
   type RequirementDecision,
@@ -297,4 +298,78 @@ export async function updateBuyerContact(
     'update buyer_contacts set name = ?, phone = ?, updated_at = now() where buyer_id = ?',
     [payload.name, payload.phone, payload.userId],
   );
+}
+
+/** What billing checks before it takes the posting fee. */
+export async function requirementForBilling(
+  em: Em,
+  id: string,
+): Promise<{ buyerId: string; status: string }> {
+  const [row] = await sql<{ buyerId: string; status: string }>(
+    em,
+    'select buyer_id as "buyerId", status from requirements where id = ? and deleted_at is null',
+    [id],
+  );
+  if (row === undefined) throw new NotFoundError('Requirement not found');
+  return row;
+}
+
+/**
+ * `order.paid` for a posting fee publishes the requirement as an approval would. Money that
+ * publishes nothing (closed, hidden or already paid for) is audited so staff can refund it.
+ */
+export async function publishPaidRequirement(
+  em: Em,
+  service: string,
+  order: OrderPaidPayload,
+): Promise<void> {
+  const id = order.referenceId;
+  if (order.purpose !== 'requirement_fee' || id === null) return;
+  const actor: Actor = { service, userId: order.userId, ip: null };
+  await em.transactional(async (tx) => {
+    const days = await getSetting<number>(tx, 'requirement.validityDays');
+    const cap = await getSetting<number>(tx, 'lead.maxUnlocks');
+    const [published] = await sql<{ buyerId: string }>(
+      tx,
+      `update requirements set status = 'live', order_id = ?, published_at = now(),
+              expires_at = now() + make_interval(days => ?::int), max_unlocks = ?::int,
+              updated_at = now()
+        where id = ? and status = 'pending_payment' and deleted_at is null
+       returning buyer_id as "buyerId"`,
+      [order.orderId, days, cap, id],
+    );
+    if (published === undefined) {
+      const [used] = await sql(tx, 'select 1 from requirements where id = ? and order_id = ?', [
+        id,
+        order.orderId,
+      ]);
+      if (used !== undefined) return;
+      await audit(tx, EXCHANGES.lead, actor, {
+        action: 'requirement.fee_unused',
+        targetType: 'requirement',
+        targetId: id,
+        diff: { after: { orderId: order.orderId } },
+      });
+      return;
+    }
+    await recordTransition(tx, actor, id, 'pending_payment', 'live', null);
+    const payload: RequirementDecisionPayload = {
+      requirementId: id,
+      buyerUserId: published.buyerId,
+      status: 'live',
+      reason: null,
+    };
+    await outboxAdd(tx, {
+      exchange: EXCHANGES.lead,
+      routingKey: ROUTING_KEYS.requirementApproved,
+      producer: service,
+      payload,
+    });
+    await audit(tx, EXCHANGES.lead, actor, {
+      action: 'requirement.published',
+      targetType: 'requirement',
+      targetId: id,
+      diff: { before: { status: 'pending_payment' }, after: { status: 'live' } },
+    });
+  });
 }

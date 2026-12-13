@@ -76,6 +76,10 @@ export class Requirement {
   @Property({ type: 'Date', nullable: true })
   submittedAt?: Date;
 
+  /** The billing order that paid the posting fee. */
+  @Property({ type: 'uuid', nullable: true })
+  orderId?: string;
+
   @Property({ type: 'Date', nullable: true })
   publishedAt?: Date;
 

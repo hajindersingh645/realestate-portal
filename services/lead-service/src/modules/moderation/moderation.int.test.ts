@@ -19,6 +19,8 @@ import {
   expireRequirements,
   getRequirementForStaff,
   listRequirementsForStaff,
+  publishPaidRequirement,
+  requirementForBilling,
   updateBuyerContact,
 } from './moderation.service.js';
 
@@ -178,4 +180,104 @@ test('updateBuyerContact, for a known buyer, updates the copy; for an unknown us
     buyerPhone: '+919815099999',
   });
   expect(await sql(orm.em.fork(), 'select 1 from buyer_contacts')).toHaveLength(1);
+});
+
+/** A requirement approved for a buyer whose free one is used, so it waits for the fee. */
+async function unpaid(): Promise<{ id: string; buyerId: string }> {
+  const buyerId = crypto.randomUUID();
+  await decide(await pending(buyerId), 'approve');
+  const id = await pending(buyerId);
+  await decide(id, 'approve');
+  return { id, buyerId };
+}
+
+const paid = (
+  id: string,
+  userId: string,
+  orderId = crypto.randomUUID(),
+  purpose: 'requirement_fee' | 'point_pack' = 'requirement_fee',
+) =>
+  publishPaidRequirement(orm.em.fork(), 'lead-service', {
+    orderId,
+    purpose,
+    referenceId: id,
+    userId,
+    accountId: null,
+  });
+
+const row = async (id: string) => {
+  const [r] = await sql<{ status: string; orderId: string | null; cap: number | null }>(
+    orm.em.fork(),
+    'select status, order_id as "orderId", max_unlocks as cap from requirements where id = ?',
+    [id],
+  );
+  return r;
+};
+const unused = () =>
+  sql(
+    orm.em.fork(),
+    `select 1 from outbox_events
+      where envelope->'payload'->>'action' = 'requirement.fee_unused'`,
+  );
+
+test('a paid fee publishes the waiting requirement once, with cap, expiry and one message', async () => {
+  const { id, buyerId } = await unpaid();
+  const orderId = crypto.randomUUID();
+
+  await paid(id, buyerId, orderId);
+  await paid(id, buyerId, orderId);
+
+  expect(await row(id)).toEqual({ status: 'live', orderId, cap: 5 });
+  const view = await getRequirementForStaff(orm.em.fork(), id);
+  expect(view.expiresAt).not.toBeNull();
+  expect(view.transitions[0]).toMatchObject({ fromStatus: 'pending_payment', toStatus: 'live' });
+  const events = await sql(
+    orm.em.fork(),
+    `select 1 from outbox_events where routing_key = 'requirement.approved'
+        and envelope->'payload'->>'requirementId' = ? and envelope->'payload'->>'status' = 'live'`,
+    [id],
+  );
+  expect(events).toHaveLength(1);
+  expect(await unused()).toHaveLength(0);
+});
+
+test('a fee paid after the buyer closed the requirement leaves it closed and tells staff', async () => {
+  const { id, buyerId } = await unpaid();
+  await sql(orm.em.fork(), "update requirements set status = 'closed' where id = ?", [id]);
+
+  await paid(id, buyerId);
+
+  expect(await row(id)).toMatchObject({ status: 'closed', orderId: null });
+  expect(await unused()).toHaveLength(1);
+});
+
+test('a second paid order for a published requirement is reported to staff', async () => {
+  const { id, buyerId } = await unpaid();
+  const first = crypto.randomUUID();
+  await paid(id, buyerId, first);
+
+  await paid(id, buyerId);
+
+  expect(await row(id)).toMatchObject({ status: 'live', orderId: first });
+  expect(await unused()).toHaveLength(1);
+});
+
+test('a paid order for something else changes nothing', async () => {
+  const { id, buyerId } = await unpaid();
+
+  await paid(id, buyerId, crypto.randomUUID(), 'point_pack');
+
+  expect(await row(id)).toMatchObject({ status: 'pending_payment' });
+});
+
+test('billing is told whose requirement it is and its status', async () => {
+  const { id, buyerId } = await unpaid();
+
+  expect(await requirementForBilling(orm.em.fork(), id)).toEqual({
+    buyerId,
+    status: 'pending_payment',
+  });
+  await expect(requirementForBilling(orm.em.fork(), crypto.randomUUID())).rejects.toThrow(
+    /not found/i,
+  );
 });

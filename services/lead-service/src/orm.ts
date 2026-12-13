@@ -1,3 +1,4 @@
+import { Migration20261213160000_requirement_order } from '../migrations/Migration20261213160000_requirement_order.js';
 import { Migration20261213140000_lead_pipeline } from '../migrations/Migration20261213140000_lead_pipeline.js';
 import { LeadNote, LeadStageEvent } from './modules/pipeline/pipeline.entities.js';
 import { createOrm, type Orm } from '@hanu/service-kit';
@@ -27,6 +28,7 @@ export const MIGRATIONS = [
   Migration20261105112501_lead_schema,
   Migration20261213130000_unlock_charges,
   Migration20261213140000_lead_pipeline,
+  Migration20261213160000_requirement_order,
 ];
 
 export async function createLeadOrm(clientUrl: string, schema: string): Promise<Orm> {

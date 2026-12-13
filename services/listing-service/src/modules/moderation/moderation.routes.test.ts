@@ -44,7 +44,7 @@ test('POST decision, as staff, passes the action and reason to the service', asy
     payload: { action: 'reject', reason: 'Blurry' },
   });
 
-  expect(vi.mocked(service.decideListing).mock.calls[0]?.slice(3)).toEqual([
+  expect(vi.mocked(service.decideListing).mock.calls[0]?.slice(4)).toEqual([
     ID,
     'reject',
     'Blurry',

@@ -25,12 +25,25 @@ import {
   type Seller,
 } from './listings.service.js';
 
-const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody, 409: ErrorBody };
+const ERRORS = {
+  400: ErrorBody,
+  401: ErrorBody,
+  403: ErrorBody,
+  402: ErrorBody,
+  404: ErrorBody,
+  409: ErrorBody,
+};
 
 /** The seller's own listings: professionals by account, private owners by user. */
 export function registerListingRoutes(
   app: App,
-  deps: { orm: Orm; serviceName: string; blob: BlobStore; listings: ListingDeps },
+  deps: {
+    orm: Orm;
+    serviceName: string;
+    blob: BlobStore;
+    billingUrl: string;
+    listings: ListingDeps;
+  },
 ): void {
   const em = () => deps.orm.em.fork();
   const seller = (caller: Seller | undefined): Seller => {
@@ -105,6 +118,7 @@ export function registerListingRoutes(
     async (request) =>
       await submitListing(
         em(),
+        deps.billingUrl,
         seller(request.auth),
         actorOf(request, deps.serviceName),
         request.params.id,

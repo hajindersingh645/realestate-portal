@@ -13,6 +13,10 @@ import {
   owner,
   pro,
   truncateListing,
+  BILLING,
+  billing,
+  billingHandlers,
+  resetBilling,
 } from '../../test/testing.js';
 import {
   createListing,
@@ -29,9 +33,8 @@ import {
   getListingForStaff,
   refreshListing,
 } from './moderation.service.js';
-import { ActivationsUnavailableError } from './publish.js';
 
-const net = setupServer(...catalogHandlers);
+const net = setupServer(...billingHandlers, ...catalogHandlers);
 const blob = createBlobStore({
   connectionString:
     process.env.TEST_BLOB_CONNECTION_STRING ??
@@ -51,6 +54,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  resetBilling();
   await truncateListing(orm.em.fork());
 });
 
@@ -68,11 +72,11 @@ async function pending(seller: Seller = owner()): Promise<string> {
     listingInput(),
   );
   await addMedia(orm.em.fork(), blob, seller, actor(seller.userId), id, 'photo', jpeg());
-  await submitListing(orm.em.fork(), seller, actor(seller.userId), id);
+  await submitListing(orm.em.fork(), BILLING, seller, actor(seller.userId), id);
   return id;
 }
 const decide = (id: string, action: 'approve' | 'reject' | 'hide' | 'remove', reason?: string) =>
-  decideListing(orm.em.fork(), blob, staff, id, action, reason);
+  decideListing(orm.em.fork(), blob, BILLING, staff, id, action, reason);
 const publicNames = async (id: string) =>
   (
     await sql<{ name: string | null }>(
@@ -90,7 +94,7 @@ async function exists(name: string): Promise<boolean> {
   }
 }
 
-test('decideListing approve, for a pending listing, goes live for 60 days, opens a free activation, publishes photos and queues listing.approved', async () => {
+test('decideListing approve, for a pending listing, goes live for 60 days, opens an owner activation, publishes photos and queues listing.approved', async () => {
   const seller = owner();
   const id = await pending(seller);
 
@@ -104,7 +108,7 @@ test('decideListing approve, for a pending listing, goes live for 60 days, opens
     'select seq, slot_type as slot from listing_activations where listing_id = ?',
     [id],
   );
-  expect(acts).toEqual([{ seq: 1, slot: 'free' }]);
+  expect(acts).toEqual([{ seq: 1, slot: 'owner' }]);
   const [name] = await publicNames(id);
   expect(name).toBeTruthy();
   expect(await exists(name ?? '')).toBe(true);
@@ -200,24 +204,6 @@ test('decideListing approve, twice, throws ConflictError the second time', async
   await expect(decide(id, 'approve')).rejects.toBeInstanceOf(ConflictError);
 });
 
-test('decideListing approve, with listing.activation.free off, throws ACTIVATIONS_UNAVAILABLE and stays pending', async () => {
-  const id = await pending();
-  await sql(
-    orm.em.fork(),
-    `update settings set value = 'false' where key = 'listing.activation.free'`,
-  );
-  try {
-    await expect(decide(id, 'approve')).rejects.toBeInstanceOf(ActivationsUnavailableError);
-  } finally {
-    await sql(
-      orm.em.fork(),
-      `update settings set value = 'true' where key = 'listing.activation.free'`,
-    );
-  }
-
-  expect((await getListingForStaff(orm.em.fork(), id)).status).toBe('pending_review');
-});
-
 test('expireListings, for a live listing past its expiry, expires it once; refresh brings it back with activation 2', async () => {
   const seller = owner();
   const id = await pending(seller);
@@ -231,7 +217,14 @@ test('expireListings, for a live listing past its expiry, expires it once; refre
   expect(await expireListings(orm.em.fork())).toBe(1);
   expect(await expireListings(orm.em.fork())).toBe(0);
   expect(await publicNames(id)).toEqual([expect.any(String)]); // the hourly reconcile removes them
-  const refreshed = await refreshListing(orm.em.fork(), blob, seller, actor(seller.userId), id);
+  const refreshed = await refreshListing(
+    orm.em.fork(),
+    blob,
+    BILLING,
+    seller,
+    actor(seller.userId),
+    id,
+  );
 
   expect(refreshed.status).toBe('live');
   const acts = await sql<{ seq: number; ended_reason: string | null }>(
@@ -251,7 +244,7 @@ test('refreshListing, on a live listing, throws ConflictError', async () => {
   await decide(id, 'approve');
 
   await expect(
-    refreshListing(orm.em.fork(), blob, seller, actor(seller.userId), id),
+    refreshListing(orm.em.fork(), blob, BILLING, seller, actor(seller.userId), id),
   ).rejects.toBeInstanceOf(ConflictError);
 });
 
@@ -286,4 +279,102 @@ test('countListingsForStaff, with drafts and pending listings, counts all but dr
   const counts = await countListingsForStaff(orm.em.fork(), undefined);
 
   expect(counts).toMatchObject({ pending_review: 1, live: 0, all: 1 });
+});
+
+const slots = async (id: string) =>
+  (
+    await sql<{ slot: string }>(
+      orm.em.fork(),
+      'select slot_type as slot from listing_activations where listing_id = ? order by seq',
+      [id],
+    )
+  ).map((r) => r.slot);
+const status = async (id: string) => (await getListingForStaff(orm.em.fork(), id)).status;
+
+test('approve, at the last plan slot twice at once, gives one the slot and charges the other', async () => {
+  const seller = pro();
+  const [a, b] = [await pending(seller), await pending(seller)];
+  billing.activeListings = 1;
+
+  await Promise.all([decide(a, 'approve'), decide(b, 'approve')]);
+
+  expect([...(await slots(a)), ...(await slots(b))].sort()).toEqual(['plan', 'points']);
+  expect(billing.charges).toHaveLength(1);
+});
+
+test('approve, with no free slot and too few points, answers 402 and stays pending', async () => {
+  const id = await pending(pro());
+  Object.assign(billing, { activeListings: 0, charge: 'declined' });
+
+  await expect(decide(id, 'approve')).rejects.toMatchObject({
+    code: 'INSUFFICIENT_POINTS',
+    httpStatus: 402,
+  });
+
+  expect(await status(id)).toBe('pending_review');
+  expect(await slots(id)).toEqual([]);
+});
+
+test('approve, while billing is down, leaves it pending; the retry uses the same charge key', async () => {
+  const id = await pending(pro());
+  Object.assign(billing, { activeListings: 0, charge: 'down' });
+  await expect(decide(id, 'approve')).rejects.toMatchObject({ httpStatus: 503 });
+  expect(await status(id)).toBe('pending_review');
+
+  billing.charge = 'applied';
+  await decide(id, 'approve');
+
+  expect(billing.charges).toEqual([`listing:${id}:1`, `listing:${id}:1`]);
+  expect(await slots(id)).toEqual(['points']);
+});
+
+test('a plan slot taken after a lost charge answer gives that key back', async () => {
+  const id = await pending(pro());
+
+  await decide(id, 'approve');
+
+  expect(await slots(id)).toEqual(['plan']);
+  expect(billing.refunds).toEqual([`listing:${id}:1`]);
+});
+
+test('approve, for a seller whose plan lapsed after submitting, answers NO_SUBSCRIPTION', async () => {
+  const id = await pending(pro());
+  billing.subscribed = false;
+
+  await expect(decide(id, 'approve')).rejects.toMatchObject({ code: 'NO_SUBSCRIPTION' });
+
+  expect(await status(id)).toBe('pending_review');
+});
+
+test('submit, for a professional without a plan, answers 402; an owner needs none', async () => {
+  billing.subscribed = false;
+
+  await expect(pending(pro())).rejects.toMatchObject({ code: 'NO_SUBSCRIPTION', httpStatus: 402 });
+  await expect(pending(owner())).resolves.toBeDefined();
+});
+
+test('approve, for an owner who already has a live listing, is refused until it ends', async () => {
+  const seller = owner();
+  const [a, b] = [await pending(seller), await pending(seller)];
+  await decide(a, 'approve');
+
+  await expect(decide(b, 'approve')).rejects.toMatchObject({ code: 'OWNER_LIMIT' });
+
+  await decide(a, 'remove', 'Sold already');
+  await decide(b, 'approve');
+  expect(await slots(b)).toEqual(['owner']);
+});
+
+test('refresh, for a professional, takes a slot again for the new period', async () => {
+  const seller = pro();
+  const id = await pending(seller);
+  await decide(id, 'approve');
+  await sql(orm.em.fork(), "update listings set expires_at = now() - interval '1 day'");
+  await expireListings(orm.em.fork());
+  billing.activeListings = 0;
+
+  await refreshListing(orm.em.fork(), blob, BILLING, seller, actor(seller.userId), id);
+
+  expect(billing.charges).toEqual([`listing:${id}:2`]);
+  expect(await slots(id)).toEqual(['plan', 'points']);
 });

@@ -1,4 +1,5 @@
 import {
+  AppError,
   decodeCursor,
   encodeCursor,
   internalGet,
@@ -7,6 +8,7 @@ import {
   uuidv7,
   type Em,
 } from '@hanu/service-kit';
+import { entitlements } from '../billing/index.js';
 import type { Seller } from '../listings/index.js';
 
 const PAGE = 50;
@@ -19,13 +21,20 @@ export interface Enquiry {
   createdAt: string;
 }
 
+class EnquiriesClosedError extends AppError {
+  constructor() {
+    super('ENQUIRIES_CLOSED', 'This seller is not taking enquiries at the moment', 409);
+  }
+}
+
 /**
  * A signed-in buyer writes to the seller of a live listing. One a day per buyer and listing: the
  * unique key decides, and a repeat returns the day's row. No contact check: buyers may share their
- * own number. PHASE 4: the seller's subscription check returns here (§8.3).
+ * own number. A professional seller whose plan lapsed takes no new enquiries (§8.3).
  */
 export async function sendEnquiry(
   em: Em,
+  billingUrl: string,
   userId: string,
   listingId: string,
   message: string,
@@ -33,6 +42,17 @@ export async function sendEnquiry(
 ): Promise<Enquiry> {
   const cols = `id, listing_id as "listingId", message,
     to_char(created_at at time zone 'UTC', ${ISO}) as "createdAt"`;
+  const [seller] = await sql<{ accountId: string | null }>(
+    em,
+    `select account_id as "accountId" from listings
+      where id = ? and status = 'live' and deleted_at is null and expires_at > now()`,
+    [listingId],
+  );
+  const accountId = seller?.accountId ?? null;
+  if (accountId !== null) {
+    const { subscribed } = await entitlements(billingUrl, accountId);
+    if (!subscribed) throw new EnquiriesClosedError();
+  }
   const [created] = await sql<Enquiry>(
     em,
     `insert into listing_enquiries (id, listing_id, user_id, message, created_on, created_at)

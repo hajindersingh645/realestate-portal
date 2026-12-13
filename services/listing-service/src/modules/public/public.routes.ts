@@ -61,12 +61,13 @@ const Detail = Type.Object({
   expiresAt: Str,
   photos: Type.Array(Type.Object({ url: Str, kind: Str })),
   seller: Type.Object({ kind: Str, slug: Nullable(Str), displayName: Nullable(Str) }),
+  enquiries: Type.Boolean(),
 });
 
 /** For the public site: live listings only. The response schemas drop anything not listed. */
 export function registerPublicRoutes(
   app: App,
-  deps: { orm: Orm; blob: BlobStore; identityUrl: string },
+  deps: { orm: Orm; blob: BlobStore; identityUrl: string; billingUrl: string },
 ): void {
   app.get(
     '/listing/listings',
@@ -97,6 +98,12 @@ export function registerPublicRoutes(
       },
     },
     async (request) =>
-      await getPublicListing(deps.orm.em.fork(), deps.blob, deps.identityUrl, request.params.slug),
+      await getPublicListing(
+        deps.orm.em.fork(),
+        deps.blob,
+        deps.identityUrl,
+        deps.billingUrl,
+        request.params.slug,
+      ),
   );
 }

@@ -9,6 +9,40 @@ export const DB_URL =
   'postgresql://svc_listing:svc_listing@localhost:5433/real_estate_test';
 export const CATALOG = 'http://catalog.test';
 export const IDENTITY = 'http://identity.test';
+export const BILLING = 'http://billing.test';
+
+/** What the fake billing-service answers, and what it was asked. Reset with `resetBilling`. */
+export const billing = {
+  subscribed: true,
+  activeListings: 100,
+  charge: 'applied' as 'applied' | 'declined' | 'down',
+  charges: [] as string[],
+  refunds: [] as string[],
+};
+export function resetBilling(): void {
+  Object.assign(billing, {
+    subscribed: true,
+    activeListings: 100,
+    charge: 'applied',
+    charges: [],
+    refunds: [],
+  });
+}
+export const billingHandlers = [
+  http.get(`${BILLING}/internal/entitlements/:id`, () =>
+    HttpResponse.json({ subscribed: billing.subscribed, activeListings: billing.activeListings }),
+  ),
+  http.post(`${BILLING}/internal/charges`, async ({ request }) => {
+    const { idempotencyKey } = (await request.json()) as { idempotencyKey: string };
+    billing.charges.push(idempotencyKey);
+    if (billing.charge === 'down') return new HttpResponse(null, { status: 503 });
+    return HttpResponse.json({ status: billing.charge });
+  }),
+  http.post(`${BILLING}/internal/charges/:key/refund`, ({ params }) => {
+    billing.refunds.push(String(params.key));
+    return HttpResponse.json({ status: 'refunded' });
+  }),
+];
 
 export const CITY = randomUUID();
 export const LOCALITY = randomUUID();

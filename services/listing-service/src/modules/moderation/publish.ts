@@ -1,4 +1,5 @@
 import { AppError, getSetting, sql, uuidv7, type BlobStore, type Em } from '@hanu/service-kit';
+import { chargeListing, entitlements } from '../billing/index.js';
 
 /**
  * Makes the public copies match the status: a live listing's media are published, anything
@@ -44,43 +45,114 @@ export async function reconcilePublication(em: Em, blob: BlobStore): Promise<num
   return rows.length;
 }
 
-/** 409 while `listing.activation.free` is off: Phase 4 sells activations instead. */
-export class ActivationsUnavailableError extends AppError {
-  constructor() {
-    super('ACTIVATIONS_UNAVAILABLE', 'Plans open soon', 409);
+/** 402 or 409 with its own code, so the panel can say why a listing cannot go live. */
+export class SlotError extends AppError {
+  constructor(code: string, message: string, status = 402) {
+    super(code, message, status);
   }
 }
 
+interface Slot {
+  type: 'plan' | 'points' | 'owner';
+  /** Plan slots only: the charge key that was not needed. */
+  unusedKey?: string;
+}
+
+/** A private owner has no plan: a number of live listings, free (plan D11). */
+async function ownerSlot(tx: Em, userId: string): Promise<Slot> {
+  await sql(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [userId]);
+  const limit = await getSetting<number>(tx, 'listing.owner.activeLimit');
+  const [used] = await sql<{ n: number }>(
+    tx,
+    `select count(*)::int as n from listings
+      where account_id is null and created_by = ? and status = 'live' and deleted_at is null`,
+    [userId],
+  );
+  if ((used?.n ?? 0) >= limit) {
+    throw new SlotError('OWNER_LIMIT', `An owner can have ${String(limit)} live listing(s)`, 409);
+  }
+  return { type: 'owner' };
+}
+
+/** A free slot of the plan, else points. The key is the listing's next live period. */
+async function accountSlot(
+  tx: Em,
+  billingUrl: string,
+  accountId: string,
+  listingId: string,
+  key: string,
+): Promise<Slot> {
+  // One activation of an account at a time, so two cannot both take the last slot.
+  await sql(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [accountId]);
+  const plan = await entitlements(billingUrl, accountId);
+  if (!plan.subscribed) {
+    throw new SlotError('NO_SUBSCRIPTION', 'The seller has no active plan');
+  }
+  const [used] = await sql<{ n: number }>(
+    tx,
+    `select count(*)::int as n from listing_activations a join listings l on l.id = a.listing_id
+      where l.account_id = ? and a.slot_type = 'plan' and a.ends_at is null`,
+    [accountId],
+  );
+  if ((used?.n ?? 0) < plan.activeListings) return { type: 'plan', unusedKey: key };
+  const charged = await chargeListing(billingUrl, { key, accountId, listingId });
+  if (charged.status !== 'applied') {
+    throw new SlotError('INSUFFICIENT_POINTS', 'The seller has no free slot and too few points');
+  }
+  return { type: 'points' };
+}
+
 /**
- * A new live period: `expires_at` from `listing.validityDays`, and an activation row numbered
- * after the last one. PHASE 4: delete the free path and `listing.activation.free`; charge a slot.
+ * A new live period: takes a slot, sets `expires_at` from `listing.validityDays` and adds an
+ * activation row. Nothing is taken if the listing is not in `from`. A charge whose transaction
+ * then fails is answered again, not repeated, by the next attempt with the same key.
  */
 export async function activate(
   tx: Em,
+  billingUrl: string,
   listingId: string,
   from: string[],
-): Promise<string | undefined> {
-  if (!(await getSetting<boolean>(tx, 'listing.activation.free'))) {
-    throw new ActivationsUnavailableError();
-  }
-  const days = await getSetting<number>(tx, 'listing.validityDays');
-  const [moved] = await sql<{ from: string }>(
+): Promise<{ from: string; unusedKey?: string } | undefined> {
+  const [listing] = await sql<{ accountId: string | null; createdBy: string; status: string }>(
     tx,
-    `update listings l set status = 'live', published_at = now(),
-            expires_at = now() + make_interval(days => ?), updated_at = now()
-       from listings old
-      where l.id = old.id and l.id = ? and l.deleted_at is null and l.status = any(?::text[])
-      returning old.status as from`,
-    [days, listingId, `{${from.join(',')}}`],
+    `select account_id as "accountId", created_by as "createdBy", status from listings
+      where id = ? and deleted_at is null for update`,
+    [listingId],
   );
-  if (moved === undefined) return undefined;
+  if (listing === undefined || !from.includes(listing.status)) return undefined;
+  const [last] = await sql<{ seq: number }>(
+    tx,
+    'select coalesce(max(seq), 0)::int as seq from listing_activations where listing_id = ?',
+    [listingId],
+  );
+  const seq = (last?.seq ?? 0) + 1;
+  const slot =
+    listing.accountId === null
+      ? await ownerSlot(tx, listing.createdBy)
+      : await accountSlot(
+          tx,
+          billingUrl,
+          listing.accountId,
+          listingId,
+          `listing:${listingId}:${String(seq)}`,
+        );
+  const days = await getSetting<number>(tx, 'listing.validityDays');
+  await sql(
+    tx,
+    `update listings set status = 'live', published_at = now(),
+            expires_at = now() + make_interval(days => ?), updated_at = now() where id = ?`,
+    [days, listingId],
+  );
   await sql(
     tx,
     `insert into listing_activations (id, listing_id, seq, slot_type, starts_at)
-     select ?, ?, coalesce(max(seq), 0) + 1, 'free', now() from listing_activations where listing_id = ?`,
-    [uuidv7(), listingId, listingId],
+     values (?, ?, ?, ?, now())`,
+    [uuidv7(), listingId, seq, slot.type],
   );
-  return moved.from;
+  return {
+    from: listing.status,
+    ...(slot.unusedKey === undefined ? {} : { unusedKey: slot.unusedKey }),
+  };
 }
 
 /** Ends the open live period, if any. */

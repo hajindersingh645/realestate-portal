@@ -28,6 +28,7 @@ export function buildApp(deps: { orm: Orm; config: LeadConfig }): App {
     orm: deps.orm,
     serviceName: deps.config.serviceName,
     identityUrl: deps.config.identityInternalUrl,
+    billingUrl: deps.config.billingInternalUrl,
   });
   registerModerationRoutes(app, {
     orm: deps.orm,

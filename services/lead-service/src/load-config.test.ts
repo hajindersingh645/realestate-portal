@@ -16,6 +16,7 @@ const full = {
   PLATFORM_AREA_BASE_UNIT: 'sqft',
   IDENTITY_INTERNAL_URL: 'http://localhost:3001/',
   CATALOG_INTERNAL_URL: 'http://localhost:3002',
+  BILLING_INTERNAL_URL: 'http://localhost:3005',
 };
 
 test('loadLeadConfig, when every variable is set, returns the internal URLs without a trailing slash', () => {
@@ -23,6 +24,7 @@ test('loadLeadConfig, when every variable is set, returns the internal URLs with
 
   expect(config.identityInternalUrl).toBe('http://localhost:3001');
   expect(config.catalogInternalUrl).toBe('http://localhost:3002');
+  expect(config.billingInternalUrl).toBe('http://localhost:3005');
 });
 
 test('loadLeadConfig, without IDENTITY_INTERNAL_URL, throws naming it', () => {

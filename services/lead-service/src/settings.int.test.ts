@@ -23,7 +23,7 @@ test('getSetting, after migrate, returns the seeded lead settings', async () => 
   expect(await getSetting(em, 'requirement.freeQuota')).toEqual({ count: 1, window: 'lifetime' });
   expect(await getSetting(em, 'requirement.validityDays')).toBe(60);
   expect(await getSetting(em, 'lead.maxUnlocks')).toBe(5);
-  expect(await getSetting(em, 'lead.unlock.free')).toBe(true);
+  await expect(getSetting(em, 'lead.unlock.free')).rejects.toThrow(/Missing setting/);
 });
 
 test('getSetting, after a newer version is added, returns the newer value', async () => {

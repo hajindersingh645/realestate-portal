@@ -69,7 +69,7 @@ const PublicQuery = Type.Object({
 
 export function registerLeadRoutes(
   app: App,
-  deps: { orm: Orm; serviceName: string; identityUrl: string },
+  deps: { orm: Orm; serviceName: string; identityUrl: string; billingUrl: string },
 ): void {
   const em = () => deps.orm.em.fork();
 
@@ -110,16 +110,27 @@ export function registerLeadRoutes(
     '/lead/requirements/:id/unlock',
     {
       config: { permission: 'lead.unlock' },
-      schema: { params: Params, response: { 200: Lead, ...ERRORS } },
+      schema: {
+        params: Params,
+        response: {
+          200: Lead,
+          202: Type.Object({ status: Type.String() }),
+          402: ErrorBody,
+          ...ERRORS,
+        },
+      },
     },
-    async (request) => {
+    async (request, reply) => {
       if (request.auth === undefined) throw new UnauthorizedError();
-      return await unlockRequirement(
+      const lead = await unlockRequirement(
         em(),
+        deps,
         request.auth,
         actorOf(request, deps.serviceName),
         request.params.id,
       );
+      if (lead === 'processing') return await reply.status(202).send({ status: 'processing' });
+      return lead;
     },
   );
 

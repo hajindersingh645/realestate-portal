@@ -5,6 +5,8 @@ export interface LeadConfig extends ServiceConfig {
   identityInternalUrl: string;
   /** catalog-service inside the network, for `/internal/*` (locations, property types). */
   catalogInternalUrl: string;
+  /** billing-service inside the network, for `/internal/charges`. */
+  billingInternalUrl: string;
 }
 
 function requiredUrl(env: NodeJS.ProcessEnv, name: string): string {
@@ -19,5 +21,6 @@ export function loadLeadConfig(env: NodeJS.ProcessEnv): LeadConfig {
     ...loadConfig(env),
     identityInternalUrl: requiredUrl(env, 'IDENTITY_INTERNAL_URL'),
     catalogInternalUrl: requiredUrl(env, 'CATALOG_INTERNAL_URL'),
+    billingInternalUrl: requiredUrl(env, 'BILLING_INTERNAL_URL'),
   };
 }

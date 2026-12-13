@@ -26,3 +26,11 @@ export interface RequirementDecisionPayload {
 /** What staff can do to a requirement. Every action but `approve` needs a reason. */
 export const REQUIREMENT_DECISIONS = ['approve', 'reject', 'hide', 'fake'] as const;
 export type RequirementDecision = (typeof REQUIREMENT_DECISIONS)[number];
+
+/** Sent once when an unlock is paid: the buyer is told who now has their contact. */
+export interface LeadUnlockedPayload {
+  requirementId: string;
+  buyerUserId: string;
+  accountId: string;
+  professionalName: string;
+}

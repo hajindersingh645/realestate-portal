@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RequirementPurpose, RequirementStatus } from '@hanu/contracts';
 import { uuidv7 } from '@hanu/service-kit';
-import { Entity, Filter, Index, PrimaryKey, Property, Unique } from '@mikro-orm/decorators/es';
+import { Entity, Filter, Index, PrimaryKey, Property } from '@mikro-orm/decorators/es';
 
 /**
  * What a buyer is looking for. Public once `live`, without any way to contact the buyer.
@@ -112,7 +112,6 @@ export class RequirementLocation {
 
 /** A professional account that took the buyer's contact. At most one per requirement. */
 @Entity({ tableName: 'lead_unlocks' })
-@Unique({ properties: ['requirementId', 'accountId'] })
 @Index({ properties: ['accountId', 'unlockedAt'] })
 export class LeadUnlock {
   @PrimaryKey({ type: 'uuid' })
@@ -130,9 +129,9 @@ export class LeadUnlock {
   @Property({ type: 'text' })
   status = 'active';
 
-  /** `free` only while `lead.unlock.free` is on (Phase 3); Phase 4 adds quota and points. */
-  @Property({ type: 'text' })
-  chargeSource!: string;
+  /** `quota` or `points`, from billing; empty while the charge is pending. */
+  @Property({ type: 'text', nullable: true })
+  chargeSource?: string;
 
   @Property({ type: 'Date' })
   unlockedAt = new Date();

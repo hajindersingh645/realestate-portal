@@ -4,7 +4,7 @@ import { render } from '../modules/templates/render.js';
 import type { SmsProvider } from '../providers/sms-provider.js';
 
 /**
- * Texts a user about a staff decision once per event, with template `code` and an optional
+ * Texts a user about a staff decision or an unlock once per event, with template `code` and an optional
  * `{{reason}}`. The phone comes from the local `recipients` copy. Not copied yet → throw, and the
  * broker retries (then dead-letters). Erased → recorded as skipped, nothing sent.
  */
@@ -16,6 +16,8 @@ export async function sendDecisionSms(
   userId: string,
   code: string,
   reason: string | null,
+  /** A further `{{name}}` of the template. */
+  extra: readonly [string, string][] = [],
 ): Promise<void> {
   const recipients = await sql<{ phone: string; erased: boolean }>(
     em,
@@ -51,7 +53,7 @@ export async function sendDecisionSms(
   );
   const template = templates[0];
   if (template === undefined) throw new Error(`No active SMS template '${code}' for ${locale}`);
-  const values = new Map<string, string>();
+  const values = new Map<string, string>(extra);
   if (reason !== null) values.set('reason', reason);
 
   const { providerMessageId } = await sms.send({

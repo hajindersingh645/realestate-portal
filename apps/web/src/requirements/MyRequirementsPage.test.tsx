@@ -163,7 +163,7 @@ test('RequirementDetail, when live, lists who unlocked it and closes it after co
   expect(closed).toBe(true);
 });
 
-test('RequirementDetail, when approved but waiting for payment, says payment opens soon', async () => {
+test('RequirementDetail, when approved but waiting for payment, offers to pay the fee', async () => {
   buyerSignedIn();
   server.use(
     http.get(`/api/v1/lead/requirements/mine/${REQ_ID}`, () =>
@@ -173,5 +173,7 @@ test('RequirementDetail, when approved but waiting for payment, says payment ope
 
   renderApp(`/requirements/${REQ_ID}`);
 
-  expect(await screen.findByText(/Payment opens soon/)).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole('button', { name: 'Pay fee' }));
+
+  expect(await screen.findByLabelText('Name on invoice')).toBeInTheDocument();
 });

@@ -158,3 +158,20 @@ test('ListingDetailPage, for an expired listing, refreshes it; a refusal shows t
 
   expect(await screen.findByText(/Plans open soon/)).toBeInTheDocument();
 });
+
+test('sending for review without a plan says so and links to Billing', async () => {
+  ownerSignedIn();
+  server.use(
+    http.get(base, () => HttpResponse.json(listing())),
+    http.get(`${base}/media`, () => HttpResponse.json([])),
+    http.post(`${base}/submit`, () =>
+      HttpResponse.json({ error: { code: 'NO_SUBSCRIPTION', message: 'x' } }, { status: 402 }),
+    ),
+  );
+  renderApp(`/listings/${LISTING_ID}`);
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Send for review' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('You need an active plan');
+  expect(screen.getByRole('link', { name: 'Go to Billing' })).toHaveAttribute('href', '/billing');
+});

@@ -14,6 +14,7 @@ export const PATHS = {
   listing: '/listings/:id',
   editListing: '/listings/:id/edit',
   enquiries: '/enquiries',
+  billing: '/billing',
 } as const;
 
 /** `/requirements/:id` (and its edit page) for one requirement. */

@@ -5,6 +5,7 @@ import {
   House,
   Inbox,
   MessageSquare,
+  ReceiptText,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -53,6 +54,12 @@ const MODULES: Module[] = [
     path: PATHS.enquiries,
     icon: MessageSquare,
     visible: ({ perms }) => perms.includes('listing.manage_own'),
+  },
+  {
+    label: 'Billing',
+    path: PATHS.billing,
+    icon: ReceiptText,
+    visible: ({ perms }) => perms.includes('billing.purchase'),
   },
 ];
 

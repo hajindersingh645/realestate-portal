@@ -47,11 +47,13 @@ export interface ApiInit {
   body?: unknown;
   /** Sent as the raw body with its own type (image uploads), instead of JSON. */
   file?: Blob;
+  /** Extra request headers, e.g. `idempotency-key`. */
+  headers?: Record<string, string>;
 }
 
 async function send(path: string, init: ApiInit): Promise<Response> {
   const bearer = useSession.getState().accessToken;
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...init.headers };
   if (bearer !== null) headers.authorization = `Bearer ${bearer}`;
   if (init.file !== undefined) headers['content-type'] = init.file.type;
   else if (init.body !== undefined) headers['content-type'] = 'application/json';

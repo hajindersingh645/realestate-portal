@@ -2,7 +2,7 @@ import { delay } from 'msw';
 import { http, HttpResponse } from 'msw/http';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
-import { internalGet } from './internal-http.js';
+import { internalGet, internalPost } from './internal-http.js';
 
 const BASE = 'http://catalog.internal';
 const server = setupServer();
@@ -46,4 +46,22 @@ test('internalGet, when the upstream is slower than the timeout, throws UPSTREAM
   await expect(internalGet(BASE, '/slow', { timeoutMs: 20 })).rejects.toMatchObject({
     code: 'UPSTREAM_UNAVAILABLE',
   });
+});
+
+test('internalPost sends JSON and returns the parsed body', async () => {
+  server.use(
+    http.post(`${BASE}/internal/charges`, async ({ request }) =>
+      HttpResponse.json({ got: await request.json() }),
+    ),
+  );
+
+  const body = await internalPost<{ got: unknown }>(BASE, '/internal/charges', { a: 1 });
+
+  expect(body).toEqual({ got: { a: 1 } });
+});
+
+test('internalPost, on 500, throws UPSTREAM_UNAVAILABLE', async () => {
+  server.use(http.post(`${BASE}/x`, () => new HttpResponse(null, { status: 500 })));
+
+  await expect(internalPost(BASE, '/x', {})).rejects.toMatchObject({ httpStatus: 503 });
 });

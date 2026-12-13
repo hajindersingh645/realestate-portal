@@ -1,12 +1,21 @@
-import { EXCHANGES } from '@hanu/contracts';
-import { assertExchanges, connectRabbit, createOutboxRelay } from '@hanu/service-kit';
+import { EXCHANGES, ROUTING_KEYS, type InvoiceIssuedPayload } from '@hanu/contracts';
+import {
+  assertExchanges,
+  connectRabbit,
+  createBlobStore,
+  createOutboxRelay,
+  subscribe,
+} from '@hanu/service-kit';
 import { buildApp, ordersConfig } from './app.js';
 import { config } from './config.js';
+import { renderMissingInvoices, storeInvoicePdf } from './modules/invoices/index.js';
 import { reconcileOrders } from './modules/orders/index.js';
 import { createBillingOrm } from './orm.js';
 
 const orm = await createBillingOrm(config.databaseUrl, config.dbSchema);
-const app = buildApp({ orm, config });
+const blob = createBlobStore(config.blob);
+await blob.ensureContainers();
+const app = buildApp({ orm, config, blob });
 
 let stopping = false;
 const connection = await connectRabbit(config.rabbitmqUrl, (reason) => {
@@ -26,14 +35,28 @@ const relay = createOutboxRelay({
   },
 });
 relay.start();
+const invoices = await subscribe<InvoiceIssuedPayload>({
+  orm,
+  connection,
+  queue: 'billing-service.invoice.render',
+  exchange: EXCHANGES.billing,
+  keys: [ROUTING_KEYS.invoiceIssued],
+  handler: async (envelope, em) => {
+    await storeInvoicePdf(em, blob, config.platform.timezone, envelope.payload.invoiceId);
+  },
+  onError: (error) => {
+    app.log.error({ err: error }, 'messaging error');
+  },
+});
 
-// Every 5 minutes: orders the webhook and the browser both missed. Safe on every instance.
+// Every 5 minutes: orders the webhook and the browser both missed, and invoices without a PDF. Safe on every instance.
 async function reconcile(): Promise<void> {
   const onError = (error: unknown) => {
     app.log.error({ err: error }, 'reconciliation failed');
   };
   try {
     await reconcileOrders(orm.em.fork(), ordersConfig(config), onError);
+    await renderMissingInvoices(orm.em.fork(), blob, config.platform.timezone, onError);
   } catch (error) {
     onError(error);
   }
@@ -48,6 +71,7 @@ async function shutdown(signal: string): Promise<void> {
   app.log.info({ signal }, 'shutting down');
   clearInterval(reconcileTimer);
   await app.close();
+  await invoices.close();
   await relay.stop();
   await connection.close();
   await orm.close();

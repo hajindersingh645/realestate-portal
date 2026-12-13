@@ -7,3 +7,10 @@ export interface OrderPaidPayload {
   userId: string;
   accountId: string | null;
 }
+
+/** An invoice was written; billing renders its PDF. */
+export interface InvoiceIssuedPayload {
+  invoiceId: string;
+  orderId: string;
+  userId: string;
+}

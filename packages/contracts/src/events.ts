@@ -9,6 +9,7 @@ export const EXCHANGES = {
 
 export const ROUTING_KEYS = {
   orderPaid: 'order.paid',
+  invoiceIssued: 'invoice.issued',
   referenceChanged: 'reference.changed',
   otpRequested: 'otp.requested',
   userRegistered: 'user.registered',

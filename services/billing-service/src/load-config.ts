@@ -1,4 +1,4 @@
-import { loadConfig, type ServiceConfig } from '@hanu/service-kit';
+import { loadConfig, type BlobConfig, type ServiceConfig } from '@hanu/service-kit';
 
 export interface RazorpayKeys {
   keyId: string;
@@ -9,6 +9,8 @@ export interface RazorpayKeys {
 export interface BillingConfig extends ServiceConfig {
   /** lead-service inside the network, for `/internal/requirements/:id`. */
   leadInternalUrl: string;
+  /** Invoice PDFs, in a private container only. */
+  blob: BlobConfig;
   /** Absent until the gateway account exists: ordering then answers PAYMENTS_UNAVAILABLE. */
   razorpay?: RazorpayKeys;
 }
@@ -28,5 +30,14 @@ export function loadBillingConfig(env: NodeJS.ProcessEnv): BillingConfig {
       'Set all of RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET, or none',
     );
   }
-  return { ...loadConfig(env), leadInternalUrl, ...(set === 3 ? { razorpay: keys } : {}) };
+  const blob = {
+    connectionString: read(env.BLOB_CONNECTION_STRING),
+    privateContainer: read(env.BLOB_PRIVATE_CONTAINER),
+  };
+  if (blob.connectionString === '' || blob.privateContainer === '') {
+    throw new Error(
+      'Missing environment variables: BLOB_CONNECTION_STRING, BLOB_PRIVATE_CONTAINER',
+    );
+  }
+  return { ...loadConfig(env), leadInternalUrl, blob, ...(set === 3 ? { razorpay: keys } : {}) };
 }

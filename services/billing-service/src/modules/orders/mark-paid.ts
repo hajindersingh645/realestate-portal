@@ -1,6 +1,7 @@
 import { EXCHANGES, ROUTING_KEYS, type OrderPaidPayload } from '@hanu/contracts';
 import { audit, outboxAdd, sql, uuidv7, type Actor, type Em } from '@hanu/service-kit';
 import type { GatewayPayment } from '../../razorpay.js';
+import { issueInvoice, type Invoiced } from '../invoices/index.js';
 import { creditPurchase, startSubscription } from '../wallet/index.js';
 
 export type PaidResult = 'paid' | 'already' | 'pending' | 'mismatch' | 'duplicate';
@@ -13,14 +14,18 @@ interface OrderRow {
   accountId: string | null;
   purpose: OrderPaidPayload['purpose'];
   referenceId: string | null;
-  item: { id: string; months: number; points: number; limits: never };
+  item: { id: string; name: string; months: number; points: number; limits: never };
+  net: string;
+  tax: string;
+  billingDetails: Invoiced['billingDetails'];
   currency: string;
   total: string;
   status: string;
 }
 
 const ROW = `id, user_id as "userId", account_id as "accountId", purpose,
-  reference_id as "referenceId", item, currency, total_amount::text as total, status`;
+  reference_id as "referenceId", item, currency, total_amount::text as total, status,
+  amount::text as net, tax_amount::text as tax, billing_details as "billingDetails"`;
 
 async function record(tx: Em, orderId: string, payment: GatewayPayment): Promise<boolean> {
   const [row] = await sql(
@@ -58,6 +63,7 @@ export async function markPaid(
   em: Em,
   orderId: string,
   payment: GatewayPayment,
+  timeZone: string,
 ): Promise<PaidResult> {
   return await em.transactional(async (tx) => {
     // Lock the buyer (or requirement) before the order row, so two orders cannot deadlock.
@@ -112,6 +118,7 @@ export async function markPaid(
     } else if (order.purpose === 'point_pack') {
       await creditPurchase(tx, { accountId, orderId: order.id, points: order.item.points });
     }
+    await issueInvoice(tx, order, timeZone);
     const event: OrderPaidPayload = {
       orderId: order.id,
       purpose: order.purpose,

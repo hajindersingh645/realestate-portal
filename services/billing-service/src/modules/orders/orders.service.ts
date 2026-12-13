@@ -101,7 +101,7 @@ async function findOrCreate(
       buyer.userId,
       priced.accountId,
       input.type,
-      JSON.stringify(priced.item),
+      JSON.stringify({ ...priced.item, taxRate: tax?.rate ?? 0 }),
       priced.referenceId,
       config.currency,
       String(split.amount),
@@ -191,7 +191,7 @@ export async function verifyOrder(
   if (payment.order_id !== order.gatewayOrderId) {
     throw new ValidationError('That payment belongs to another order');
   }
-  await markPaid(em, orderId, payment);
+  await markPaid(em, orderId, payment, config.timezone);
   const [after] = await sql<{ status: string }>(em, 'select status from orders where id = ?', [
     orderId,
   ]);
@@ -245,7 +245,7 @@ export async function handleWebhook(
       [payment.order_id],
     );
     if (order === undefined) return 'ignored';
-    await markPaid(tx, order.id, payment);
+    await markPaid(tx, order.id, payment, config.timezone);
     return 'handled';
   });
 }
@@ -273,7 +273,7 @@ export async function reconcileOrders(
       const payments =
         order.gatewayOrderId === null ? [] : await fetchOrderPayments(keys, order.gatewayOrderId);
       const captured = payments.find((payment) => payment.status === 'captured');
-      if (captured !== undefined) await markPaid(em, order.id, captured);
+      if (captured !== undefined) await markPaid(em, order.id, captured, config.timezone);
       else {
         await sql(
           em,

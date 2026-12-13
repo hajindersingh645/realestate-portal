@@ -14,6 +14,8 @@ const env = {
   PLATFORM_TIMEZONE: 'Asia/Kolkata',
   PLATFORM_AREA_BASE_UNIT: 'sqft',
   LEAD_INTERNAL_URL: 'http://localhost:3003/',
+  BLOB_CONNECTION_STRING: 'UseDevelopmentStorage=true',
+  BLOB_PRIVATE_CONTAINER: 'billing-private',
 };
 const keys = {
   RAZORPAY_KEY_ID: 'a',
@@ -39,4 +41,5 @@ test('loadBillingConfig, with all three keys, reads them', () => {
 test('loadBillingConfig, with only some keys or no lead url, refuses to start', () => {
   expect(() => loadBillingConfig({ ...env, RAZORPAY_KEY_ID: 'a' })).toThrow(/all of/);
   expect(() => loadBillingConfig({ ...env, LEAD_INTERNAL_URL: '' })).toThrow(/LEAD_INTERNAL_URL/);
+  expect(() => loadBillingConfig({ ...env, BLOB_PRIVATE_CONTAINER: '' })).toThrow(/BLOB_/);
 });

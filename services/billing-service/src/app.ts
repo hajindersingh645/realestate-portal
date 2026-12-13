@@ -1,17 +1,12 @@
-import {
-  createApp,
-  registerAuth,
-  sql,
-  type App,
-  type Orm,
-  type ServiceConfig,
-} from '@hanu/service-kit';
+import { createApp, registerAuth, sql, type App, type Orm } from '@hanu/service-kit';
+import type { BillingConfig } from './load-config.js';
+import { registerOrderRoutes } from './modules/orders/index.js';
 import { registerCatalogueRoutes } from './modules/catalogue/index.js';
 import { registerSettingRoutes } from './modules/settings/index.js';
 import { registerWalletRoutes } from './modules/wallet/index.js';
 
 /** Health, readiness and the billing routes, one module at a time. */
-export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
+export function buildApp(deps: { orm: Orm; config: BillingConfig }): App {
   const app = createApp({
     serviceName: deps.config.serviceName,
     logLevel: deps.config.logLevel,
@@ -26,5 +21,15 @@ export function buildApp(deps: { orm: Orm; config: ServiceConfig }): App {
   registerCatalogueRoutes(app, routes);
   registerSettingRoutes(app, routes);
   registerWalletRoutes(app, routes);
+  registerOrderRoutes(app, { orm: deps.orm, orders: ordersConfig(deps.config) });
   return app;
+}
+
+export function ordersConfig(config: BillingConfig) {
+  return {
+    ...(config.razorpay === undefined ? {} : { razorpay: config.razorpay }),
+    leadUrl: config.leadInternalUrl,
+    currency: config.platform.currency,
+    timezone: config.platform.timezone,
+  };
 }

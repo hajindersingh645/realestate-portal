@@ -1,0 +1,37 @@
+import { Type } from 'typebox';
+
+const Uuid = Type.String({ format: 'uuid' });
+
+const billingDetails = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 120 }),
+  address: Type.String({ minLength: 5, maxLength: 300 }),
+  stateCode: Type.String({ pattern: '^[0-9]{2}$' }),
+  gstin: Type.Optional(Type.String({ pattern: '^[0-9]{2}[A-Z0-9]{13}$' })),
+});
+
+export const OrderBody = Type.Union([
+  Type.Object({ type: Type.Literal('subscription'), planPriceId: Uuid, billingDetails }),
+  Type.Object({ type: Type.Literal('point_pack'), packId: Uuid, billingDetails }),
+  Type.Object({ type: Type.Literal('requirement_fee'), requirementId: Uuid, billingDetails }),
+]);
+export const OrderHeaders = Type.Object({
+  'idempotency-key': Type.String({ pattern: '^[A-Za-z0-9_-]{8,100}$' }),
+});
+export const Checkout = Type.Object({
+  orderId: Type.String(),
+  gatewayOrderId: Type.String(),
+  keyId: Type.String(),
+  amount: Type.String(),
+  currency: Type.String(),
+});
+export const IdParams = Type.Object({ id: Uuid });
+export const VerifyBody = Type.Object({
+  razorpayPaymentId: Type.String({ pattern: '^[A-Za-z0-9_]{1,60}$' }),
+  razorpaySignature: Type.String({ pattern: '^[a-f0-9]{64}$' }),
+});
+export const OrderStatus = Type.Object({ status: Type.String() });
+export const WebhookHeaders = Type.Object({
+  'x-razorpay-signature': Type.String({ maxLength: 128 }),
+  'x-razorpay-event-id': Type.String({ minLength: 1, maxLength: 100 }),
+});
+export const Received = Type.Object({ result: Type.String() });

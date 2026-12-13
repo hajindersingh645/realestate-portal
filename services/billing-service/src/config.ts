@@ -1,3 +1,3 @@
-import { loadConfig, type ServiceConfig } from '@hanu/service-kit';
+import { loadBillingConfig, type BillingConfig } from './load-config.js';
 
-export const config: ServiceConfig = loadConfig(process.env);
+export const config: BillingConfig = loadBillingConfig(process.env);

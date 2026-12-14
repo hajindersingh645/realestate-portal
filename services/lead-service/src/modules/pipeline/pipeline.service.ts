@@ -1,8 +1,10 @@
+import { EXCHANGES, ROUTING_KEYS, type LeadStageReachedPayload } from '@hanu/contracts';
 import {
   ConflictError,
   ForbiddenError,
   internalGet,
   NotFoundError,
+  outboxAdd,
   sql,
   uuidv7,
   ValidationError,
@@ -114,6 +116,7 @@ async function checkReason(catalogUrl: string, input: StageInput): Promise<void>
 export async function recordStage(
   em: Em,
   catalogUrl: string,
+  producer: string,
   caller: Caller,
   unlockId: string,
   input: StageInput,
@@ -148,6 +151,13 @@ export async function recordStage(
         caller.userId,
       ],
     );
+    const payload: LeadStageReachedPayload = { unlockId, accountId, stage: input.stage };
+    await outboxAdd(tx, {
+      exchange: EXCHANGES.lead,
+      routingKey: ROUTING_KEYS.leadStageReached,
+      producer,
+      payload,
+    });
     return await getLead(tx, caller, unlockId);
   });
 }

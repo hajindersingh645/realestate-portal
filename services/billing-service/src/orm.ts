@@ -1,3 +1,4 @@
+import { Migration20261214120000_stage_rewards } from '../migrations/Migration20261214120000_stage_rewards.js';
 import { Migration20261213180000_mandates } from '../migrations/Migration20261213180000_mandates.js';
 import { PaymentMandate } from './modules/mandates/index.js';
 import { createOrm, type Orm } from '@hanu/service-kit';
@@ -32,6 +33,7 @@ export const MIGRATIONS = [
   Migration20261213110000_billing_schema,
   Migration20261213120000_invoice_immutable,
   Migration20261213180000_mandates,
+  Migration20261214120000_stage_rewards,
 ];
 
 export async function createBillingOrm(clientUrl: string, schema: string): Promise<Orm> {

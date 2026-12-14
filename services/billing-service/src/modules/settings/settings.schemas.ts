@@ -30,6 +30,20 @@ export const SETTING_VALUES = new Map<string, TSchema>([
     }),
   ],
   ['seller.registrations', Type.Array(Registration, { minItems: 1, maxItems: 40 })],
+  [
+    'points.stageRewards',
+    Type.Object(
+      {
+        contacted: Type.Optional(Points),
+        interested: Type.Optional(Points),
+        site_visit: Type.Optional(Points),
+        negotiation: Type.Optional(Points),
+        closed: Type.Optional(Points),
+      },
+      { additionalProperties: false },
+    ),
+  ],
+  ['points.rewardMonthlyCap', Type.Integer({ minimum: 0, maximum: 1_000_000 })],
   ['subscription.renewalMode', Type.Union([Type.Literal('manual'), Type.Literal('auto')])],
 ]);
 

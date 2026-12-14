@@ -15,7 +15,7 @@ const errors = {
 /** Where an unlocked lead has got to, and the account's own notes on it. */
 export function registerPipelineRoutes(
   app: App,
-  deps: { orm: Orm; identityUrl: string; catalogUrl: string },
+  deps: { orm: Orm; identityUrl: string; catalogUrl: string; serviceName: string },
 ): void {
   const em = () => deps.orm.em.fork();
 
@@ -41,6 +41,7 @@ export function registerPipelineRoutes(
       return await recordStage(
         em(),
         deps.catalogUrl,
+        deps.serviceName,
         request.auth,
         request.params.id,
         request.body,

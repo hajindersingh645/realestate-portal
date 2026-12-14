@@ -3,6 +3,7 @@ import {
   ROUTING_KEYS,
   type InvoiceIssuedPayload,
   type AccountDecisionPayload,
+  type LeadStageReachedPayload,
 } from '@hanu/contracts';
 import {
   assertExchanges,
@@ -15,6 +16,7 @@ import { buildApp, ordersConfig } from './app.js';
 import { config } from './config.js';
 import { renderMissingInvoices, storeInvoicePdf } from './modules/invoices/index.js';
 import { cancelForAccount } from './modules/mandates/index.js';
+import { creditStageReward } from './modules/rewards/index.js';
 import { reconcileOrders, renewSubscriptions } from './modules/orders/index.js';
 import { createBillingOrm } from './orm.js';
 
@@ -49,6 +51,21 @@ const invoices = await subscribe<InvoiceIssuedPayload>({
   keys: [ROUTING_KEYS.invoiceIssued],
   handler: async (envelope, em) => {
     await storeInvoicePdf(em, blob, config.platform.timezone, envelope.payload.invoiceId);
+  },
+  onError: (error) => {
+    app.log.error({ err: error }, 'messaging error');
+  },
+});
+
+// Stage rewards (§7.5): pays nothing while `points.stageRewards` is empty.
+const rewards = await subscribe<LeadStageReachedPayload>({
+  orm,
+  connection,
+  queue: 'billing-service.lead.stage.reached',
+  exchange: EXCHANGES.lead,
+  keys: [ROUTING_KEYS.leadStageReached],
+  handler: async (envelope, em) => {
+    await creditStageReward(em, config.platform.timezone, envelope.payload);
   },
   onError: (error) => {
     app.log.error({ err: error }, 'messaging error');
@@ -106,6 +123,7 @@ async function shutdown(signal: string): Promise<void> {
   clearInterval(reconcileTimer);
   clearInterval(renewTimer);
   await suspensions.close();
+  await rewards.close();
   await app.close();
   await invoices.close();
   await relay.stop();

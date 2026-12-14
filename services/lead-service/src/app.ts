@@ -34,6 +34,7 @@ export function buildApp(deps: { orm: Orm; config: LeadConfig }): App {
   });
   registerPipelineRoutes(app, {
     orm: deps.orm,
+    serviceName: deps.config.serviceName,
     identityUrl: deps.config.identityInternalUrl,
     catalogUrl: deps.config.catalogInternalUrl,
   });

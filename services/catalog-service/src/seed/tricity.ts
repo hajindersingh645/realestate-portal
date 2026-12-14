@@ -33,6 +33,7 @@ export interface SeedLookup {
   code: string;
   label: string;
   sort: number;
+  meta?: Record<string, unknown>;
 }
 
 export interface SeedConversion {
@@ -44,6 +45,17 @@ export interface SeedConversion {
 
 function numbered(group: string, items: [code: string, label: string][]): SeedLookup[] {
   return items.map(([code, label], index) => ({ group, code, label, sort: index + 1 }));
+}
+
+/** §7.6: `refund` refunds this professional; `markFake` also refunds everyone who unlocked it. */
+function outcomes(items: [code: string, label: string, refund: boolean, markFake: boolean][]) {
+  return items.map(([code, label, refund, markFake], index) => ({
+    group: 'dispute_outcome',
+    code,
+    label,
+    sort: index + 1,
+    meta: { refund, markFake },
+  }));
 }
 
 interface SeedCategory {
@@ -187,6 +199,33 @@ export const TRICITY_SEED = {
       ['bought_elsewhere', 'Bought or rented elsewhere'],
       ['not_interested', 'No longer interested'],
       ['other', 'Other'],
+    ]),
+    ...numbered('dispute_reason', [
+      ['wrong_number', 'Wrong or dead phone number'],
+      ['buyer_denies_posting', 'Buyer says they did not post it'],
+      ['not_reachable', 'Buyer never answers'],
+      ['already_bought', 'Buyer had already bought or rented'],
+      ['other', 'Other'],
+    ]),
+    ...numbered('dispute_action', [
+      ['called_buyer', 'Called the buyer'],
+      ['no_answer', 'No answer'],
+      ['buyer_confirmed', 'Buyer confirmed the requirement'],
+      ['buyer_denied', 'Buyer denied posting it'],
+      ['note', 'Note'],
+    ]),
+    ...outcomes([
+      ['wrong_number', 'Wrong or dead phone number', true, true],
+      ['buyer_denies_posting', 'Buyer denies posting', true, true],
+      ['bought_before_unlock', 'Buyer already bought before the unlock', true, false],
+      [
+        'dealer_outside_portal',
+        'Buyer chose a dealer outside the portal after contact',
+        false,
+        false,
+      ],
+      ['not_ready', 'Buyer not ready yet', false, false],
+      ['genuine', 'Buyer reachable and genuine', false, false],
     ]),
     ...numbered('area_unit', [
       ['sqft', 'sq ft'],

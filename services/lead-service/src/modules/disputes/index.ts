@@ -1,0 +1,2 @@
+export { LeadDispute, LeadDisputeEntry } from './disputes.entities.js';
+export { registerDisputeRoutes } from './disputes.routes.js';

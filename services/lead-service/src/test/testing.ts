@@ -84,7 +84,7 @@ export async function truncateLead(em: Em): Promise<void> {
   await sql(
     em,
     `truncate requirements, requirement_locations, lead_unlocks, buyer_contacts,
-              lead_stage_events, lead_notes,
+              lead_stage_events, lead_notes, lead_disputes, lead_dispute_entries,
               outbox_events, inbox_events cascade`,
   );
   await sql(em, "delete from state_transitions where entity_type = 'requirement'");

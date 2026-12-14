@@ -35,9 +35,19 @@ export interface StageEvent {
   createdAt: string;
 }
 
+export interface LeadDisputeView {
+  status: string;
+  reasonCode: string;
+  detail: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+}
+
 export interface LeadTimeline {
   unlockId: string;
   stage: string;
+  /** The latest dispute on this lead, if any. */
+  dispute: LeadDisputeView | null;
   events: StageEvent[];
   notes: { id: string; userId: string; body: string; createdAt: string }[];
 }
@@ -71,7 +81,12 @@ export async function getLead(em: Em, caller: Caller, unlockId: string): Promise
                   'id', n.id, 'userId', n.user_id, 'body', n.body,
                   'createdAt', to_char(n.created_at at time zone 'UTC', ${ISO}))
                 order by n.created_at, n.id)
-              from lead_notes n where n.unlock_id = u.id), '[]') as notes
+              from lead_notes n where n.unlock_id = u.id), '[]') as notes,
+            (select json_build_object('status', d.status, 'reasonCode', d.reason_code,
+                  'detail', d.detail, 'decisionNote', d.decision_note,
+                  'createdAt', to_char(d.created_at at time zone 'UTC', ${ISO}))
+               from lead_disputes d where d.unlock_id = u.id
+              order by d.created_at desc, d.id desc limit 1) as dispute
        from lead_unlocks u where ${MINE}`,
     [unlockId, accountOf(caller)],
   );

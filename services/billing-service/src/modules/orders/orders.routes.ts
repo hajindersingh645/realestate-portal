@@ -1,4 +1,5 @@
 import { ErrorBody, UnauthorizedError, type App, type Orm } from '@hanu/service-kit';
+import { listOrders } from './list.service.js';
 import * as s from './orders.schemas.js';
 import { createOrder, handleWebhook, verifyOrder, type OrdersConfig } from './orders.service.js';
 
@@ -50,6 +51,15 @@ export function registerOrderRoutes(app: App, deps: { orm: Orm; orders: OrdersCo
       if (request.auth === undefined) throw new UnauthorizedError();
       return await verifyOrder(em(), deps.orders, request.auth, request.params.id, request.body);
     },
+  );
+
+  app.get(
+    '/admin/orders',
+    {
+      config: { permission: 'admin.billing.manage' },
+      schema: { querystring: s.ListQuery, response: { 200: s.StaffOrders, ...errors } },
+    },
+    async (request) => await listOrders(em(), request.query.cursor),
   );
 
   // Its own scope: the signature covers the raw bytes, so this route's body is not parsed.

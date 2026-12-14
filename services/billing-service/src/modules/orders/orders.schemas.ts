@@ -48,3 +48,20 @@ export const WebhookHeaders = Type.Object({
   'x-razorpay-event-id': Type.String({ minLength: 1, maxLength: 100 }),
 });
 export const Received = Type.Object({ result: Type.String() });
+
+export const ListQuery = Type.Object({ cursor: Type.Optional(Type.String({ maxLength: 200 })) });
+export const StaffOrders = Type.Object({
+  data: Type.Array(
+    Type.Object({
+      id: Type.String(),
+      createdAt: Type.String(),
+      status: Type.String(),
+      item: Type.String(),
+      buyerName: Type.String(),
+      total: Type.String(),
+      currency: Type.String(),
+      accountId: Type.Union([Type.String(), Type.Null()]),
+    }),
+  ),
+  nextCursor: Type.Union([Type.String(), Type.Null()]),
+});

@@ -84,3 +84,11 @@ test('POST /orders, without billing.purchase, returns 403', async () => {
 
   expect(res.statusCode).toBe(403);
 });
+
+test('GET /admin/orders, without admin.billing.manage, returns 403', async () => {
+  const { app, headers } = await testApp(['billing.purchase']);
+
+  const res = await app.inject({ method: 'GET', url: '/admin/orders', headers });
+
+  expect(res.statusCode).toBe(403);
+});

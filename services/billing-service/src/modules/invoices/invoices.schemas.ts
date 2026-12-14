@@ -7,6 +7,7 @@ export const InvoiceList = Type.Object({
     Type.Object({
       id: Type.String(),
       number: Type.String(),
+      kind: Type.String(),
       issuedAt: Type.String(),
       currency: Type.String(),
       total: Type.String(),

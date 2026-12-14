@@ -85,3 +85,40 @@ test('orders and invoices list what staff need to trace a payment', async () => 
 
   expect(await within(list).findByText(/Gill Estates · 5000 points · ₹2,500/)).toBeInTheDocument();
 });
+
+test('a refund on a paid order is sent in paise with its reason', async () => {
+  useSession.getState().signIn({
+    accessToken: fakeToken(['admin.billing.manage', 'admin.billing.refund']),
+    user: TEST_USER,
+  });
+  let sent: unknown;
+  const order = {
+    id: 'o1',
+    createdAt: '2026-12-14T10:00:00.000Z',
+    status: 'paid',
+    item: 'Pack',
+    buyerName: 'Ravi',
+    total: '250000',
+    currency: 'INR',
+  };
+  server.use(
+    http.get('/api/v1/billing/admin/orders', () =>
+      HttpResponse.json({ data: [order], nextCursor: null }),
+    ),
+    http.get('/api/v1/billing/admin/orders/o1/refunds', () => HttpResponse.json({ data: [] })),
+    http.post('/api/v1/billing/admin/orders/o1/refunds', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({ data: [] });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp('/billing/orders');
+
+  await user.click(await screen.findByRole('button', { name: 'Refund' }));
+  await user.type(screen.getByLabelText('Amount to refund (₹, GST included)'), '1250.50');
+  await user.type(screen.getByLabelText('Reason'), 'Asked for it');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Refund sent')).toBeInTheDocument();
+  expect(sent).toEqual({ amount: '125050', reason: 'Asked for it' });
+});

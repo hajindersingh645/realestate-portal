@@ -40,6 +40,7 @@ export interface Order {
 export interface Invoice {
   id: string;
   number: string;
+  kind: string;
   issuedAt: string;
   total: string;
   currency: string;

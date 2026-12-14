@@ -42,6 +42,15 @@ export const REFERENCE = {
   ],
   lookups: [
     {
+      id: 'l-dispute',
+      group: 'dispute_reason',
+      code: 'wrong_number',
+      label: 'Wrong number',
+      meta: null,
+      isActive: true,
+      sort: 0,
+    },
+    {
       id: 'l1',
       group: 'timeline',
       code: 'within_3_months',

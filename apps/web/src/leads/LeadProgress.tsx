@@ -19,6 +19,13 @@ const STAGES = [
   'lost',
 ] as const;
 
+const DISPUTE_STATUS = new Map([
+  ['open', 'Waiting for review'],
+  ['investigating', 'Being checked'],
+  ['approved', 'Accepted, unlock refunded'],
+  ['rejected', 'Not accepted'],
+]);
+
 /** `site_visit` → `Site visit`. */
 function words(code: string): string {
   const text = code.replaceAll('_', ' ');
@@ -30,9 +37,13 @@ export function LeadProgress({ unlockId, buyerName, onClose }: LeadProgressProps
   const lead = useLead(unlockId);
   const move = useLeadChange(unlockId, 'stage');
   const addNote = useLeadChange(unlockId, 'notes');
+  const dispute = useLeadChange(unlockId, 'dispute');
   const reference = useReference();
   const [next, setNext] = useState('');
-  const reasons = (reference.data?.lookups ?? []).filter((l) => l.group === 'lost_reason');
+  const lookups = reference.data?.lookups ?? [];
+  const reasons = lookups.filter((l) => l.group === 'lost_reason');
+  const problems = lookups.filter((l) => l.group === 'dispute_reason');
+  const raised = lead.data?.dispute ?? null;
   const stage = lead.data?.stage ?? 'new';
   const final = stage === 'closed' || stage === 'lost';
   const later = STAGES.slice(STAGES.findIndex((s) => s === stage) + 1);
@@ -70,6 +81,16 @@ export function LeadProgress({ unlockId, buyerName, onClose }: LeadProgressProps
         },
       },
     );
+  }
+
+  function raise(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const detail = textOf(form, 'detail').trim();
+    dispute.mutate({
+      reasonCode: textOf(form, 'problem'),
+      ...(detail === '' ? {} : { detail }),
+    });
   }
 
   return (
@@ -130,6 +151,38 @@ export function LeadProgress({ unlockId, buyerName, onClose }: LeadProgressProps
               Add note
             </Button>
           </form>
+        </section>
+        <section className="flex flex-col gap-2">
+          <h3 className="font-semibold">Problem with this lead?</h3>
+          {raised === null ? (
+            <form onSubmit={raise} className="flex flex-col gap-2">
+              <p className="text-zinc-600">
+                Tell us within a few days of unlocking. If the buyer turns out not to be genuine, we
+                refund the unlock.
+              </p>
+              <FormError error={dispute.error} />
+              <Select
+                label="What is wrong?"
+                name="problem"
+                required
+                placeholder="Choose a reason"
+                options={problems.map((p) => ({ value: p.code, label: p.label }))}
+              />
+              <TextField label="Details (optional)" name="detail" maxLength={1000} />
+              <Button type="submit" variant="secondary" loading={dispute.isPending}>
+                Report problem
+              </Button>
+            </form>
+          ) : (
+            <p>
+              Reported:{' '}
+              {problems.find((p) => p.code === raised.reasonCode)?.label ?? raised.reasonCode} ·{' '}
+              <span className="font-medium">
+                {DISPUTE_STATUS.get(raised.status) ?? raised.status}
+              </span>
+              {raised.decisionNote === null ? null : ` · ${raised.decisionNote}`}
+            </p>
+          )}
         </section>
       </div>
     </Dialog>

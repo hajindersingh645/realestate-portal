@@ -72,3 +72,48 @@ test('Progress shows the stage and records the next one', async () => {
   expect(await screen.findByText('Contacted', { selector: 'span' })).toBeInTheDocument();
   expect(sent).toEqual({ stage: 'contacted' });
 });
+
+test('Progress, with no dispute yet, reports a problem and shows it waiting', async () => {
+  signedIn(['lead.unlock', 'lead.manage_pipeline'], 'professional');
+  let sent: unknown;
+  const timeline = { unlockId: 'u1', stage: 'new', events: [], notes: [], dispute: null };
+  server.use(
+    http.get('/api/v1/accounts/me', () => HttpResponse.json(account({ status: 'approved' }))),
+    http.get('/api/v1/lead/my-leads', () =>
+      HttpResponse.json({
+        data: [
+          {
+            ...requirement(),
+            unlockId: 'u1',
+            unlockedAt: 'x',
+            buyer: { name: 'Asha', phone: '+91' },
+          },
+        ],
+        nextCursor: null,
+      }),
+    ),
+    http.get('/api/v1/lead/my-leads/u1', () => HttpResponse.json(timeline)),
+    http.post('/api/v1/lead/my-leads/u1/dispute', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({
+        ...timeline,
+        dispute: {
+          status: 'open',
+          reasonCode: 'wrong_number',
+          detail: null,
+          decisionNote: null,
+          createdAt: 'x',
+        },
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp('/leads');
+
+  await user.click(await screen.findByRole('button', { name: 'Progress' }));
+  await user.selectOptions(await screen.findByLabelText('What is wrong?'), 'wrong_number');
+  await user.click(screen.getByRole('button', { name: 'Report problem' }));
+
+  expect(await screen.findByText('Waiting for review')).toBeInTheDocument();
+  expect(sent).toEqual({ reasonCode: 'wrong_number' });
+});

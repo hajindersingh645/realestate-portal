@@ -25,6 +25,7 @@ export interface Wallet {
 export interface Invoice {
   id: string;
   number: string;
+  kind: string;
   issuedAt: string;
   currency: string;
   total: string;

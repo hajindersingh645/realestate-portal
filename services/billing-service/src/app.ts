@@ -10,6 +10,7 @@ import type { BillingConfig } from './load-config.js';
 import { registerInvoiceRoutes } from './modules/invoices/index.js';
 import { registerMandateRoutes } from './modules/mandates/index.js';
 import { registerOrderRoutes } from './modules/orders/index.js';
+import { registerRefundRoutes } from './modules/refunds/index.js';
 import { registerCatalogueRoutes } from './modules/catalogue/index.js';
 import { registerSettingRoutes } from './modules/settings/index.js';
 import { registerWalletRoutes } from './modules/wallet/index.js';
@@ -32,6 +33,11 @@ export function buildApp(deps: { orm: Orm; config: BillingConfig; blob: BlobStor
   registerWalletRoutes(app, routes);
   registerInvoiceRoutes(app, { orm: deps.orm, blob: deps.blob });
   registerOrderRoutes(app, { orm: deps.orm, orders: ordersConfig(deps.config) });
+  registerRefundRoutes(app, {
+    orm: deps.orm,
+    config: ordersConfig(deps.config),
+    serviceName: deps.config.serviceName,
+  });
   registerMandateRoutes(app, {
     orm: deps.orm,
     ...(deps.config.razorpay === undefined ? {} : { razorpay: deps.config.razorpay }),

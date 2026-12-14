@@ -86,9 +86,10 @@ export async function storeInvoicePdf(
 ): Promise<void> {
   const [row] = await sql<InvoiceData & { issuedAt: string }>(
     em,
-    `select number, issued_at as "issuedAt", currency, seller, customer, lines, tax,
+    `select number, kind, (select r.number from invoices r where r.id = i.ref_invoice_id) as against,
+            issued_at as "issuedAt", currency, seller, customer, lines, tax,
             total_amount::text as total
-       from invoices where id = ? and pdf_blob is null`,
+       from invoices i where id = ? and pdf_blob is null`,
     [id],
   );
   if (row === undefined) return;

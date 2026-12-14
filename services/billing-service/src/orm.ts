@@ -1,3 +1,5 @@
+import { Migration20261214130000_refunds } from '../migrations/Migration20261214130000_refunds.js';
+import { Refund } from './modules/refunds/refunds.entities.js';
 import { Migration20261214120000_stage_rewards } from '../migrations/Migration20261214120000_stage_rewards.js';
 import { Migration20261213180000_mandates } from '../migrations/Migration20261213180000_mandates.js';
 import { PaymentMandate } from './modules/mandates/index.js';
@@ -12,6 +14,7 @@ import { Charge, PointLedger, PointLot, Subscription } from './modules/wallet/wa
 
 /** Every entity of this service. Used by the running service and by the migration CLI. */
 export const ENTITIES = [
+  Refund,
   Plan,
   PlanPrice,
   PointPack,
@@ -34,6 +37,7 @@ export const MIGRATIONS = [
   Migration20261213120000_invoice_immutable,
   Migration20261213180000_mandates,
   Migration20261214120000_stage_rewards,
+  Migration20261214130000_refunds,
 ];
 
 export async function createBillingOrm(clientUrl: string, schema: string): Promise<Orm> {

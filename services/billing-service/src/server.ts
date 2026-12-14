@@ -16,6 +16,7 @@ import { buildApp, ordersConfig } from './app.js';
 import { config } from './config.js';
 import { renderMissingInvoices, storeInvoicePdf } from './modules/invoices/index.js';
 import { cancelForAccount } from './modules/mandates/index.js';
+import { reconcileRefunds } from './modules/refunds/index.js';
 import { creditStageReward } from './modules/rewards/index.js';
 import { reconcileOrders, renewSubscriptions } from './modules/orders/index.js';
 import { createBillingOrm } from './orm.js';
@@ -100,13 +101,14 @@ async function renew(): Promise<void> {
 }
 const renewTimer = setInterval(() => void renew(), 60 * 60 * 1000);
 
-// Every 5 minutes: orders the webhook and the browser both missed, and invoices without a PDF. Safe on every instance.
+// Every 5 minutes: orders and refunds the webhook and the browser both missed, and invoices without a PDF. Safe on every instance.
 async function reconcile(): Promise<void> {
   const onError = (error: unknown) => {
     app.log.error({ err: error }, 'reconciliation failed');
   };
   try {
     await reconcileOrders(orm.em.fork(), ordersConfig(config), onError);
+    await reconcileRefunds(orm.em.fork(), ordersConfig(config), onError);
     await renderMissingInvoices(orm.em.fork(), blob, config.platform.timezone, onError);
   } catch (error) {
     onError(error);

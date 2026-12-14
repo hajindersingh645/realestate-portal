@@ -2,6 +2,9 @@ import PDFDocument from 'pdfkit';
 
 export interface InvoiceData {
   number: string;
+  /** `credit_note` for a refund, with the number of the invoice it corrects. */
+  kind?: string;
+  against?: string | null;
   issuedAt: Date;
   currency: string;
   seller: {
@@ -33,7 +36,8 @@ export function invoiceRows(invoice: InvoiceData, timeZone: string): [string, st
     ['IGST', tax.igst, tax.ratePercent],
   ];
   return [
-    ['Invoice number', invoice.number],
+    [invoice.kind === 'credit_note' ? 'Credit note number' : 'Invoice number', invoice.number],
+    ...(invoice.against ? [['Against invoice', invoice.against] as [string, string]] : []),
     [
       'Date',
       new Intl.DateTimeFormat('en-GB', {
@@ -74,7 +78,10 @@ export async function renderInvoice(invoice: InvoiceData, timeZone: string): Pro
     });
     doc.on('error', reject);
   });
-  doc.fontSize(18).text('Tax Invoice').moveDown();
+  doc
+    .fontSize(18)
+    .text(invoice.kind === 'credit_note' ? 'Credit Note' : 'Tax Invoice')
+    .moveDown();
   doc.fontSize(10);
   for (const [label, value] of invoiceRows(invoice, timeZone)) {
     doc.font('Helvetica-Bold').text(`${label}: `, { continued: true });

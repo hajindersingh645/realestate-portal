@@ -77,6 +77,33 @@ export async function createCustomer(
   return created.id;
 }
 
+export interface GatewayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  /** Our refund id, sent when it was created. */
+  receipt?: string | null;
+  status: string;
+}
+
+/** Asks for money back on a captured payment; our refund id goes as the receipt. */
+export async function createRefund(
+  keys: RazorpayKeys,
+  paymentId: string,
+  refund: { amount: number; receipt: string },
+): Promise<GatewayRefund> {
+  const path = `/payments/${encodeURIComponent(paymentId)}/refunds`;
+  return await call<GatewayRefund>(keys, path, { ...refund, speed: 'normal' });
+}
+
+export async function fetchPaymentRefunds(
+  keys: RazorpayKeys,
+  paymentId: string,
+): Promise<GatewayRefund[]> {
+  const path = `/payments/${encodeURIComponent(paymentId)}/refunds`;
+  return (await call<{ items: GatewayRefund[] }>(keys, path)).items;
+}
+
 /** Debits a mandate for an order. The result also arrives by webhook. */
 export async function chargeToken(
   keys: RazorpayKeys,

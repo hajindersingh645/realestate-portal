@@ -14,6 +14,7 @@ const env = {
   PLATFORM_TIMEZONE: 'Asia/Kolkata',
   PLATFORM_AREA_BASE_UNIT: 'sqft',
   LEAD_INTERNAL_URL: 'http://localhost:3003/',
+  IDENTITY_INTERNAL_URL: 'http://localhost:3001',
   BLOB_CONNECTION_STRING: 'UseDevelopmentStorage=true',
   BLOB_PRIVATE_CONTAINER: 'billing-private',
 };

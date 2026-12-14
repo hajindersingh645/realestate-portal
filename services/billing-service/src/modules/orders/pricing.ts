@@ -65,7 +65,7 @@ function approvedAccount(buyer: Buyer): string {
 /** Priced from billing's own rows. The client names what it buys, never what it costs. */
 export async function price(
   em: Em,
-  leadUrl: string,
+  urls: { leadUrl: string; identityUrl: string },
   buyer: Buyer,
   input: OrderInput,
 ): Promise<Priced> {
@@ -77,14 +77,23 @@ export async function price(
       interval: string;
       amount: string;
       limits: unknown;
+      accountTypes: string[];
     }>(
       em,
-      `select p.name, pp."interval", pp.amount::text as amount, p.limits
+      `select p.name, pp."interval", pp.amount::text as amount, p.limits,
+              p.account_types as "accountTypes"
          from plan_prices pp join plans p on p.id = pp.plan_id
         where pp.id = ? and pp.is_active and p.is_active and p.is_current`,
       [id],
     );
     if (row === undefined) throw new NotFoundError('That plan is not on sale');
+    const { data } = await internalGet<{ data: { type: string }[] }>(
+      urls.identityUrl,
+      `/internal/accounts?ids=${accountId}`,
+    );
+    if (!row.accountTypes.includes(data[0]?.type ?? '')) {
+      throw new ForbiddenError('That plan is not sold to your account type');
+    }
     return {
       item: {
         type: input.type,
@@ -121,7 +130,7 @@ export async function price(
     };
   }
   const requirement = await internalGet<{ buyerId: string; status: string }>(
-    leadUrl,
+    urls.leadUrl,
     `/internal/requirements/${id}`,
   );
   if (requirement.buyerId !== buyer.userId) throw new NotFoundError('Requirement not found');

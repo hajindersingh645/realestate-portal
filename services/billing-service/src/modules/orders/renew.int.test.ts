@@ -187,3 +187,18 @@ test('a price now above what was consented to is not debited', async () => {
 
   expect(gateway.debits).toHaveLength(0);
 });
+
+test('authorising a new mandate deletes the replaced token at the gateway', async () => {
+  const { buyer } = await ending();
+  const input: OrderInput = {
+    type: 'subscription',
+    planPriceId: priceId,
+    billingDetails,
+    autoRenew,
+  };
+  const again = await createOrder(em(), CONFIG, buyer, randomUUID(), input);
+
+  await deliver(webhook(gateway.pay(again.gatewayOrderId, 99900, { token_id: 'token_2' })));
+
+  expect(gateway.deletedTokens).toEqual(['token_1']);
+});

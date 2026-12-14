@@ -2,10 +2,11 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
 import type { OrdersConfig } from '../modules/orders/index.js';
 
-/** Test-only: Razorpay and lead-service, intercepted at `fetch`. Nothing leaves the machine. */
+/** Test-only: Razorpay, lead-service and identity-service, intercepted at `fetch`. Nothing leaves the machine. */
 export const CONFIG: OrdersConfig = {
   razorpay: { keyId: 'rzp_test_key', keySecret: 'key_secret', webhookSecret: 'hook_secret' },
   leadUrl: 'http://lead.test',
+  identityUrl: 'http://identity.test',
   currency: 'INR',
   timezone: 'Asia/Kolkata',
 };
@@ -35,7 +36,7 @@ export function fakeGateway() {
   }[] = [];
   const debits: { order_id: string; amount: number; token: string }[] = [];
   const deletedTokens: string[] = [];
-  const state = { debitFails: false };
+  const state = { debitFails: false, accountType: 'agent' };
 
   const fetchFake = vi.fn((url: string, init?: RequestInit) => {
     const { hostname, pathname } = new URL(url);
@@ -44,6 +45,9 @@ export function fakeGateway() {
       return Promise.resolve(
         found === undefined ? new Response(null, { status: 404 }) : Response.json(found),
       );
+    }
+    if (hostname === 'identity.test') {
+      return Promise.resolve(Response.json({ data: [{ type: state.accountType }] }));
     }
     if (pathname === '/v1/customers') {
       return Promise.resolve(Response.json({ id: 'cust_1' }));

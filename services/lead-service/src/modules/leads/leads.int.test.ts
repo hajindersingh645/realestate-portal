@@ -377,3 +377,17 @@ test('unlocked by, for the owner, lists accounts with names, and without them wh
     listUnlocksForBuyer(orm.em.fork(), randomUUID(), id, IDENTITY),
   ).rejects.toBeInstanceOf(NotFoundError);
 });
+
+test('a charge applied after the unlock was released by a parallel request is refunded', async () => {
+  const id = await live();
+  net.use(
+    http.post(`${BILLING}/internal/charges`, async () => {
+      await sql(orm.em.fork(), "update lead_unlocks set status = 'failed'");
+      return HttpResponse.json({ status: 'applied', source: 'quota' });
+    }),
+  );
+
+  await expect(unlock(pro(), id)).rejects.toMatchObject({ code: 'UNLOCK_CANCELLED' });
+
+  expect(refunds).toHaveLength(1);
+});

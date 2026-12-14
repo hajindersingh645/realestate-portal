@@ -148,7 +148,7 @@ test.each([
 
   await deliver(gateway.pay(created.gatewayOrderId, 250_000, wrong));
 
-  expect(await statusOf(created.orderId)).toBe('created');
+  expect(await statusOf(created.orderId)).toBe('failed');
   expect(await count('point_lots')).toBe(0);
   const audits = await sql(
     em(),
@@ -270,9 +270,38 @@ test('reconciliation fulfils a paid order, and expires an unpaid one only after 
 });
 
 test('without Razorpay keys, ordering answers PAYMENTS_UNAVAILABLE', async () => {
-  const rest = { leadUrl: CONFIG.leadUrl, currency: CONFIG.currency, timezone: CONFIG.timezone };
+  const rest = {
+    leadUrl: CONFIG.leadUrl,
+    identityUrl: CONFIG.identityUrl,
+    currency: CONFIG.currency,
+    timezone: CONFIG.timezone,
+  };
 
   await expect(
     createOrder(em(), rest, professional(), 'k-000000001', pack()),
   ).rejects.toMatchObject({ code: 'PAYMENTS_UNAVAILABLE', httpStatus: 503 });
+});
+
+test('a mismatched payment is audited once, however often reconciliation and the webhook see it', async () => {
+  const created = await order(professional(), pack());
+  const payment = gateway.pay(created.gatewayOrderId, 100);
+  await sql(em(), "update orders set created_at = now() - interval '20 minutes'");
+
+  await reconcileOrders(em(), CONFIG, () => undefined);
+  await reconcileOrders(em(), CONFIG, () => undefined);
+  await deliver(payment);
+
+  const audits = await sql(
+    em(),
+    "select 1 from outbox_events where envelope->'payload'->>'action' = 'payment.mismatch'",
+  );
+  expect(audits).toHaveLength(1);
+});
+
+test('a plan that is not for the buyer account type cannot be bought', async () => {
+  gateway.state.accountType = 'consultant';
+
+  await expect(order(professional(), plan())).rejects.toThrow(/account type/);
+
+  expect(gateway.created).toHaveLength(0);
 });

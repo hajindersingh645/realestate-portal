@@ -113,13 +113,37 @@ export async function activate(
   listingId: string,
   from: string[],
 ): Promise<{ from: string; unusedKey?: string } | undefined> {
-  const [listing] = await sql<{ accountId: string | null; createdBy: string; status: string }>(
+  const [listing] = await sql<{
+    accountId: string | null;
+    createdBy: string;
+    status: string;
+    current: boolean;
+  }>(
     tx,
-    `select account_id as "accountId", created_by as "createdBy", status from listings
-      where id = ? and deleted_at is null for update`,
+    `select account_id as "accountId", created_by as "createdBy", status,
+            coalesce(expires_at > now(), false) as current
+       from listings where id = ? and deleted_at is null for update`,
     [listingId],
   );
   if (listing === undefined || !from.includes(listing.status)) return undefined;
+  const [open] = await sql(
+    tx,
+    'select 1 from listing_activations where listing_id = ? and ends_at is null',
+    [listingId],
+  );
+  if (open !== undefined) {
+    // An edited live listing still holds its slot: same period, nothing more taken.
+    if (listing.current) {
+      await sql(
+        tx,
+        `update listings set status = 'live', published_at = now(), updated_at = now()
+          where id = ?`,
+        [listingId],
+      );
+      return { from: listing.status };
+    }
+    await endActivation(tx, listingId, 'expired');
+  }
   const [last] = await sql<{ seq: number }>(
     tx,
     'select coalesce(max(seq), 0)::int as seq from listing_activations where listing_id = ?',

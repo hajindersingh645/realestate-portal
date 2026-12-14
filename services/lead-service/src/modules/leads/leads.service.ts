@@ -238,7 +238,7 @@ async function confirm(
   source: string,
 ): Promise<void> {
   const professionalName = await accountName(urls.identityUrl, unlock.accountId);
-  await em.transactional(async (tx) => {
+  const lost = await em.transactional(async (tx) => {
     const [row] = await sql<{ buyerId: string }>(
       tx,
       `update lead_unlocks u set status = 'active', charge_source = ?, unlocked_at = now()
@@ -253,8 +253,7 @@ async function confirm(
         'select status from lead_unlocks where id = ?',
         [unlock.id],
       );
-      if (current?.status !== 'active') throw cancelled();
-      return;
+      return current?.status !== 'active';
     }
     const event: LeadUnlockedPayload = {
       requirementId: unlock.requirementId,
@@ -273,7 +272,13 @@ async function confirm(
       targetType: 'requirement',
       targetId: unlock.requirementId,
     });
+    return false;
   });
+  if (lost) {
+    // Released by a parallel request before this charge landed: give the charge back.
+    await internalPost(urls.billingUrl, `/internal/charges/${unlock.id}/refund`, {});
+    throw cancelled();
+  }
 }
 
 /**

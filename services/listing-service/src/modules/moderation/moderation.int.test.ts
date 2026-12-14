@@ -378,3 +378,51 @@ test('refresh, for a professional, takes a slot again for the new period', async
   expect(billing.charges).toEqual([`listing:${id}:2`]);
   expect(await slots(id)).toEqual(['plan', 'points']);
 });
+
+const reprice = (seller: Seller, id: string) =>
+  updateListing(
+    orm.em.fork(),
+    blob,
+    seller,
+    actor(seller.userId),
+    deps,
+    id,
+    listingInput({ price: '9000000000' }),
+  );
+const expiry = async (id: string) => (await getListingForStaff(orm.em.fork(), id)).expiresAt ?? '';
+
+test('approve, after editing a live listing at the plan limit, reuses its slot and expiry without charging', async () => {
+  const seller = pro();
+  const id = await pending(seller);
+  billing.activeListings = 1;
+  await decide(id, 'approve');
+  const before = await expiry(id);
+  await reprice(seller, id);
+  Object.assign(billing, { subscribed: false, charge: 'declined' });
+
+  await decide(id, 'approve');
+
+  expect(await status(id)).toBe('live');
+  expect(await slots(id)).toEqual(['plan']);
+  expect(billing.charges).toEqual([]);
+  expect(await expiry(id)).toBe(before);
+});
+
+test('approve, after the edited listing ran past its expiry, ends the old period and takes a new slot', async () => {
+  const seller = pro();
+  const id = await pending(seller);
+  billing.activeListings = 1;
+  await decide(id, 'approve');
+  await reprice(seller, id);
+  await sql(orm.em.fork(), "update listings set expires_at = now() - interval '1 day'");
+
+  await decide(id, 'approve');
+
+  expect(await slots(id)).toEqual(['plan', 'plan']);
+  const open = await sql(
+    orm.em.fork(),
+    'select 1 from listing_activations where listing_id = ? and ends_at is null',
+    [id],
+  );
+  expect(open).toHaveLength(1);
+});

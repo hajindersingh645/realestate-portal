@@ -48,7 +48,8 @@ export async function applyMandate(
   orderId: string,
   accountId: string,
   mandateId: string | undefined,
-): Promise<void> {
+): Promise<Cancelled[]> {
+  let replaced: Cancelled[] = [];
   if (mandateId !== undefined) {
     const [waiting] = await sql(
       tx,
@@ -56,9 +57,10 @@ export async function applyMandate(
       [orderId],
     );
     if (waiting !== undefined) {
-      await sql(
+      replaced = await sql<Cancelled>(
         tx,
-        `update payment_mandates set status = 'cancelled' where account_id = ? and status = 'active'`,
+        `update payment_mandates set status = 'cancelled' where account_id = ? and status = 'active'
+         returning gateway_customer_id as "customerId", gateway_mandate_id as "tokenId"`,
         [accountId],
       );
       await sql(
@@ -75,6 +77,7 @@ export async function applyMandate(
                                       where m.account_id = ? and m.status = 'active')`,
     [orderId, accountId],
   );
+  return replaced;
 }
 
 export interface Cancelled {

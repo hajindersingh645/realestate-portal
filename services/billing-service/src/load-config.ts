@@ -9,6 +9,7 @@ export interface RazorpayKeys {
 export interface BillingConfig extends ServiceConfig {
   /** lead-service inside the network, for `/internal/requirements/:id`. */
   leadInternalUrl: string;
+  identityInternalUrl: string;
   /** Invoice PDFs, in a private container only. */
   blob: BlobConfig;
   /** Absent until the gateway account exists: ordering then answers PAYMENTS_UNAVAILABLE. */
@@ -19,6 +20,10 @@ export function loadBillingConfig(env: NodeJS.ProcessEnv): BillingConfig {
   const read = (value: string | undefined): string => value?.trim() ?? '';
   const leadInternalUrl = read(env.LEAD_INTERNAL_URL).replace(/\/+$/, '');
   if (leadInternalUrl === '') throw new Error('Missing environment variables: LEAD_INTERNAL_URL');
+  const identityInternalUrl = read(env.IDENTITY_INTERNAL_URL).replace(/\/+$/, '');
+  if (identityInternalUrl === '') {
+    throw new Error('Missing environment variables: IDENTITY_INTERNAL_URL');
+  }
   const keys = {
     keyId: read(env.RAZORPAY_KEY_ID),
     keySecret: read(env.RAZORPAY_KEY_SECRET),
@@ -39,5 +44,11 @@ export function loadBillingConfig(env: NodeJS.ProcessEnv): BillingConfig {
       'Missing environment variables: BLOB_CONNECTION_STRING, BLOB_PRIVATE_CONTAINER',
     );
   }
-  return { ...loadConfig(env), leadInternalUrl, blob, ...(set === 3 ? { razorpay: keys } : {}) };
+  return {
+    ...loadConfig(env),
+    leadInternalUrl,
+    identityInternalUrl,
+    blob,
+    ...(set === 3 ? { razorpay: keys } : {}),
+  };
 }

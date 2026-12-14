@@ -19,6 +19,7 @@ export async function testApp(perms: string[] = [], claims: Record<string, unkno
       areaBaseUnit: 'sqft',
     },
     leadInternalUrl: 'http://lead.test',
+    identityInternalUrl: 'http://identity.test',
   } as BillingConfig;
   const em = { transactional: (fn: (tx: unknown) => unknown) => fn({}) };
   const orm = { em: { fork: () => em } } as unknown as Orm;

@@ -2,7 +2,7 @@ import { EXCHANGES, ROUTING_KEYS, type OrderPaidPayload } from '@hanu/contracts'
 import { audit, outboxAdd, sql, uuidv7, type Actor, type Em } from '@hanu/service-kit';
 import type { GatewayPayment } from '../../razorpay.js';
 import { issueInvoice, type Invoiced } from '../invoices/index.js';
-import { applyMandate } from '../mandates/index.js';
+import { applyMandate, type Cancelled } from '../mandates/index.js';
 import { creditPurchase, startSubscription } from '../wallet/index.js';
 
 export type PaidResult = 'paid' | 'already' | 'pending' | 'mismatch' | 'duplicate';
@@ -65,6 +65,7 @@ export async function markPaid(
   orderId: string,
   payment: GatewayPayment,
   timeZone: string,
+  replaced: Cancelled[] = [],
 ): Promise<PaidResult> {
   return await em.transactional(async (tx) => {
     // Lock the buyer (or requirement) before the order row, so two orders cannot deadlock.
@@ -82,7 +83,13 @@ export async function markPaid(
     if (order.status === 'paid') return 'already';
     if (payment.status !== 'captured') return 'pending';
     if (BigInt(payment.amount) !== BigInt(order.total) || payment.currency !== order.currency) {
-      await flag(tx, 'payment.mismatch', order.id, payment);
+      // `failed` takes it out of reconciliation; audited on that move only.
+      const [first] = await sql(
+        tx,
+        `update orders set status = 'failed' where id = ? and status <> 'failed' returning id`,
+        [order.id],
+      );
+      if (first !== undefined) await flag(tx, 'payment.mismatch', order.id, payment);
       return 'mismatch';
     }
 
@@ -116,7 +123,7 @@ export async function markPaid(
         months: order.item.months,
         limits: order.item.limits,
       });
-      await applyMandate(tx, order.id, accountId, payment.token_id);
+      replaced.push(...(await applyMandate(tx, order.id, accountId, payment.token_id)));
     } else if (order.purpose === 'point_pack') {
       await creditPurchase(tx, { accountId, orderId: order.id, points: order.item.points });
     }

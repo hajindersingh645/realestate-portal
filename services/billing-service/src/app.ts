@@ -43,6 +43,7 @@ export function ordersConfig(config: BillingConfig) {
   return {
     ...(config.razorpay === undefined ? {} : { razorpay: config.razorpay }),
     leadUrl: config.leadInternalUrl,
+    identityUrl: config.identityInternalUrl,
     currency: config.platform.currency,
     timezone: config.platform.timezone,
   };

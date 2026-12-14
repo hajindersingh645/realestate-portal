@@ -13,11 +13,13 @@ import type { RazorpayKeys } from '../../load-config.js';
 import {
   createCustomer,
   createGatewayOrder,
+  deleteGatewayToken,
   fetchOrderPayments,
   fetchPayment,
   signatureMatches,
+  type GatewayPayment,
 } from '../../razorpay.js';
-import { autoRenewOpen, cancelByToken, recordConsent } from '../mandates/index.js';
+import { autoRenewOpen, cancelByToken, recordConsent, type Cancelled } from '../mandates/index.js';
 import { markPaid } from './mark-paid.js';
 import { itemId, price, splitTax, type Buyer, type OrderInput } from './pricing.js';
 
@@ -26,6 +28,7 @@ export type { Buyer, OrderInput } from './pricing.js';
 export interface OrdersConfig {
   razorpay?: RazorpayKeys;
   leadUrl: string;
+  identityUrl: string;
   currency: string;
   timezone: string;
 }
@@ -86,7 +89,7 @@ async function findOrCreate(
   const existing = await byKey(em, buyer.userId, key);
   if (existing !== undefined) return same(existing);
 
-  const priced = await price(em, config.leadUrl, buyer, input);
+  const priced = await price(em, config, buyer, input);
   const [tax] = await sql<{ rate: number }>(
     em,
     `select (value->>'ratePercent')::int as rate from settings where key = 'tax'
@@ -205,6 +208,28 @@ export async function createOrder(
   });
 }
 
+/** Tidying only: the mandate is already cancelled here, so a failed delete stops no renewal. */
+async function dropTokens(keys: RazorpayKeys | undefined, gone: Cancelled[]): Promise<void> {
+  if (keys === undefined) return;
+  await Promise.allSettled(
+    gone.map(async ({ customerId, tokenId }) => {
+      if (tokenId !== null) await deleteGatewayToken(keys, customerId, tokenId);
+    }),
+  );
+}
+
+async function fulfil(
+  em: Em,
+  config: OrdersConfig,
+  keys: RazorpayKeys,
+  orderId: string,
+  payment: GatewayPayment,
+): Promise<void> {
+  const replaced: Cancelled[] = [];
+  await markPaid(em, orderId, payment, config.timezone, replaced);
+  await dropTokens(keys, replaced);
+}
+
 /** The browser's report after checkout. The payment itself is read from the gateway. */
 export async function verifyOrder(
   em: Em,
@@ -229,7 +254,7 @@ export async function verifyOrder(
   if (payment.order_id !== order.gatewayOrderId) {
     throw new ValidationError('That payment belongs to another order');
   }
-  await markPaid(em, orderId, payment, config.timezone);
+  await fulfil(em, config, keys, orderId, payment);
   const [after] = await sql<{ status: string }>(em, 'select status from orders where id = ?', [
     orderId,
   ]);
@@ -280,7 +305,8 @@ export async function handleWebhook(
   }
   if (!Value.Check(WebhookBody, parsed) || !PAID_EVENTS.has(parsed.event)) return 'ignored';
   const payment = parsed.payload.payment.entity;
-  return await em.transactional(async (tx) => {
+  const replaced: Cancelled[] = [];
+  const result = await em.transactional(async (tx) => {
     const [fresh] = await sql(
       tx,
       `insert into webhook_events (id, gateway, event_id, payload, processed_at)
@@ -295,9 +321,11 @@ export async function handleWebhook(
       [payment.order_id],
     );
     if (order === undefined) return 'ignored';
-    await markPaid(tx, order.id, payment, config.timezone);
+    await markPaid(tx, order.id, payment, config.timezone, replaced);
     return 'handled';
   });
+  await dropTokens(config.razorpay, replaced);
+  return result;
 }
 
 /**
@@ -323,7 +351,7 @@ export async function reconcileOrders(
       const payments =
         order.gatewayOrderId === null ? [] : await fetchOrderPayments(keys, order.gatewayOrderId);
       const captured = payments.find((payment) => payment.status === 'captured');
-      if (captured !== undefined) await markPaid(em, order.id, captured, config.timezone);
+      if (captured !== undefined) await fulfil(em, config, keys, order.id, captured);
       else {
         await sql(
           em,

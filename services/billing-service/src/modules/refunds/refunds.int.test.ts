@@ -84,7 +84,7 @@ test('a full pack refund is processed, issues one credit note and takes back the
   expect(await statuses()).toEqual(['processed']);
   expect(gateway.refunds).toHaveLength(1);
   const [note] = await creditNotes();
-  expect(note?.number).toMatch(/^[A-Z0-9]{1,2}C\/\d{2}-\d{2}\/000001$/);
+  expect(note?.number).toMatch(/^[A-Z0-9]{1,2}C\/\d{2}-\d{2}\/\d{6}$/);
   expect(note?.total).toBe('250000');
   expect(await pointsLeft(buyer.accountId)).toBe(0);
 });
@@ -134,7 +134,10 @@ test('a refund whose answer was lost is found by reconciliation, not sent twice'
   expect(await statuses()).toEqual(['pending']);
   const sent = gateway.refunds[0];
   if (sent !== undefined) sent.status = 'processed';
-  await sql(em(), "update refunds set created_at = now() - interval '10 minutes'");
+  await sql(
+    em(),
+    "update refunds set created_at = now() - interval '10 minutes', attempted_at = now() - interval '10 minutes'",
+  );
 
   await reconcileRefunds(em(), CONFIG, () => undefined);
 
@@ -148,7 +151,10 @@ test('a refund never sent is sent again by reconciliation with the same receipt'
   await refund(orderId, '100000');
   gateway.refunds.length = 0;
   gateway.state.refund = 'processed';
-  await sql(em(), "update refunds set created_at = now() - interval '10 minutes'");
+  await sql(
+    em(),
+    "update refunds set created_at = now() - interval '10 minutes', attempted_at = now() - interval '10 minutes'",
+  );
 
   await reconcileRefunds(em(), CONFIG, () => undefined);
 
@@ -180,4 +186,58 @@ test('a half pack refund takes back half the points, capped at what is left', as
   const { taxable, ratePercent, ...parts } = note?.tax as Record<string, string | number>;
   expect([taxable, ratePercent]).toEqual(['105932', 18]);
   expect(Object.values(parts).reduce((sum: number, v) => sum + Number(v), 0)).toBe(19068);
+});
+
+test('two reconciliations of a lost refund at once send it once', async () => {
+  const { orderId } = await paid('pack');
+  gateway.state.refund = 'down';
+  await refund(orderId, '100000');
+  gateway.refunds.length = 0;
+  gateway.state.refund = 'processed';
+  await sql(
+    em(),
+    "update refunds set created_at = now() - interval '10 minutes', attempted_at = now() - interval '10 minutes'",
+  );
+  await sql(em(), "update refunds set attempted_at = now() - interval '10 minutes'");
+
+  await Promise.all([
+    reconcileRefunds(em(), CONFIG, () => undefined),
+    reconcileRefunds(em(), CONFIG, () => undefined),
+  ]);
+
+  expect(gateway.refunds).toHaveLength(1);
+  expect(await statuses()).toEqual(['processed']);
+});
+
+test('a refund Razorpay refuses is marked failed and frees its amount', async () => {
+  const { orderId } = await paid('pack');
+  gateway.state.refund = 'refused';
+
+  await refund(orderId, '250000');
+
+  expect(await statuses()).toEqual(['failed']);
+  gateway.state.refund = 'processed';
+  await refund(orderId, '250000');
+  expect(await statuses()).toEqual(['failed', 'processed']);
+});
+
+test('a captured payment on an order that never became paid can be refunded, without a credit note', async () => {
+  const buyer: Buyer = { userId: randomUUID(), accountId: randomUUID(), accountStatus: 'approved' };
+  const created = await createOrder(em(), CONFIG, buyer, randomUUID(), {
+    type: 'point_pack',
+    packId,
+    billingDetails,
+  });
+  await sql(
+    em(),
+    `insert into payments (id, order_id, gateway_payment_id, status, amount, raw)
+     values (?, ?, ?, 'captured', 250000, '{}')`,
+    [randomUUID(), created.orderId, `pay_${randomUUID()}`],
+  );
+  await sql(em(), `update orders set status = 'expired' where id = ?`, [created.orderId]);
+
+  await refund(created.orderId, '250000');
+
+  expect(await statuses()).toEqual(['processed']);
+  expect(await creditNotes()).toHaveLength(0);
 });

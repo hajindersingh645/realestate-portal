@@ -117,3 +117,28 @@ test('a rewards setting worth an unlock or more, or an unlock price at or below 
     httpStatus: 409,
   });
 });
+
+test('a reward racing the refund of its lead never outlives the refund', async () => {
+  const account = randomUUID();
+  await saveSetting(em(), staff(), 'points.rewardMonthlyCap', 100_000);
+  const unlocks = Array.from({ length: 40 }, () => randomUUID());
+  for (const unlock of unlocks) {
+    await sql(
+      em(),
+      `insert into charges (id, idempotency_key, account_id, action, source, points, status)
+       values (?, ?, ?, 'lead.unlock', 'points', 10, 'applied')`,
+      [randomUUID(), unlock, account],
+    );
+  }
+
+  await Promise.all(
+    unlocks.flatMap((unlock) => [reward(account, unlock, 'contacted'), refundCharge(em(), unlock)]),
+  );
+
+  const kept = await sql<{ n: number }>(
+    em(),
+    `select count(*)::int n from point_lots where account_id = ? and reward_key is not null and points_remaining > 0`,
+    [account],
+  );
+  expect(kept[0]?.n).toBe(0);
+});

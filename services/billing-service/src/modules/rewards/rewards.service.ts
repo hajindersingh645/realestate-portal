@@ -23,6 +23,9 @@ export async function creditStageReward(
     const points = rewards.get(event.stage) ?? 0;
     if (points <= 0) return;
     await sql(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [event.accountId]);
+    // A refund of this lead locks its charge for update: this waits for it to commit, and a
+    // refund that starts later waits for this reward, so its reversal sees the new lot.
+    await sql(tx, 'select 1 from charges where idempotency_key = ? for share', [event.unlockId]);
     const cap = await getSetting<number>(tx, 'points.rewardMonthlyCap');
     const months = await getSetting<number>(tx, 'points.validityMonths');
     const lot = uuidv7();

@@ -13,7 +13,12 @@ import {
   type Em,
 } from '@hanu/service-kit';
 import type { RazorpayKeys } from '../../load-config.js';
-import { createRefund, fetchPaymentRefunds, type GatewayRefund } from '../../razorpay.js';
+import {
+  createRefund,
+  fetchPaymentRefunds,
+  GatewayRefusedError,
+  type GatewayRefund,
+} from '../../razorpay.js';
 import { financialYear, nextNumber, splitGst } from '../invoices/numbering.js';
 
 const SYSTEM: Actor = { service: 'billing-service', userId: null, ip: null };
@@ -71,13 +76,17 @@ export async function requestRefund(
   if (amount <= 0n) throw new ValidationError('body/amount Give an amount above zero');
   const id = uuidv7();
   const paymentId = await em.transactional(async (tx) => {
-    const [order] = await sql<{ status: string }>(
+    // Not only paid orders: a second payment for the same requirement fee is captured on an
+    // order that never becomes paid, and is refunded here (plan ruling 10).
+    const [order] = await sql<{ captured: boolean }>(
       tx,
-      'select status from orders where id = ? for update',
+      `select exists (select 1 from payments p where p.order_id = o.id and p.status = 'captured')
+              as captured
+         from orders o where o.id = ? for update`,
       [orderId],
     );
     if (order === undefined) throw new NotFoundError('Order not found');
-    if (order.status !== 'paid') throw new ConflictError('Only a paid order can be refunded');
+    if (!order.captured) throw new ConflictError('This order has no payment to refund');
     const [added] = await sql<{ gatewayPaymentId: string }>(
       tx,
       `insert into refunds (id, order_id, payment_id, amount, reason, status, requested_by)
@@ -120,9 +129,32 @@ async function send(
     });
     await settleRefund(em, config.timezone, refund);
   } catch (error) {
+    if (error instanceof GatewayRefusedError) {
+      await failRefund(em, id);
+      return;
+    }
     // No answer: reconciliation asks the gateway whether it exists before sending again.
     if (!(error instanceof UpstreamError)) throw error;
   }
+}
+
+/** The gateway said no: the amount is free to refund again, and staff see why in the audit log. */
+async function failRefund(em: Em, id: string): Promise<void> {
+  await em.transactional(async (tx) => {
+    const [row] = await sql<{ orderId: string }>(
+      tx,
+      `update refunds set status = 'failed' where id = ? and status = 'pending'
+       returning order_id as "orderId"`,
+      [id],
+    );
+    if (row === undefined) return;
+    await audit(tx, EXCHANGES.billing, SYSTEM, {
+      action: 'refund.failed',
+      targetType: 'order',
+      targetId: row.orderId,
+      diff: { after: { refundId: id, cause: 'refused by the gateway' } },
+    });
+  });
 }
 
 /**
@@ -237,7 +269,8 @@ async function issueCreditNote(tx: Em, refundId: string, timeZone: string): Prom
       where r.id = ?`,
     [refundId],
   );
-  if (original === undefined) throw new Error('A refunded order has no invoice');
+  // An order that was never paid (a second payment, ruling 10) had no invoice to correct.
+  if (original === undefined) return;
   const amount = BigInt(original.amount);
   const paidTax = [original.tax.cgst, original.tax.sgst, original.tax.igst].reduce(
     (sum, part) => sum + BigInt(part ?? 0),
@@ -308,11 +341,20 @@ export async function reconcileRefunds(
     em,
     `select r.id, p.gateway_payment_id as "gatewayPaymentId", r.amount::text as amount
        from refunds r join payments p on p.id = r.payment_id
-      where r.status = 'pending' and r.created_at < now() - interval '5 minutes'
-      order by r.created_at limit 100`,
+      where r.status = 'pending' and r.attempted_at < now() - interval '5 minutes'
+      order by r.attempted_at limit 100`,
   );
   for (const refund of pending) {
     try {
+      // Claim it first: another instance running this at the same moment skips it.
+      const [claimed] = await sql(
+        em,
+        `update refunds set attempted_at = now()
+          where id = ? and status = 'pending' and attempted_at < now() - interval '5 minutes'
+          returning id`,
+        [refund.id],
+      );
+      if (claimed === undefined) continue;
       const known = (await fetchPaymentRefunds(keys, refund.gatewayPaymentId)).find(
         (r) => r.receipt === refund.id,
       );

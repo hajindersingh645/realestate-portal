@@ -34,4 +34,7 @@ export class Refund {
 
   @Property({ type: 'Date', nullable: true })
   processedAt?: Date;
+
+  @Property({ type: 'Date' })
+  attemptedAt = new Date();
 }

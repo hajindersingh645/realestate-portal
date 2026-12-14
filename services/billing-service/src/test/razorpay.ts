@@ -40,7 +40,7 @@ export function fakeGateway() {
     debitFails: false,
     accountType: 'agent',
     /** What Razorpay answers to a new refund: its status, or `down` for no answer. */
-    refund: 'processed' as 'processed' | 'pending' | 'down',
+    refund: 'processed' as 'processed' | 'pending' | 'down' | 'refused',
   };
   const refunds: {
     id: string;
@@ -67,6 +67,11 @@ export function fakeGateway() {
       if (init?.method !== 'POST') {
         return Promise.resolve(
           Response.json({ items: refunds.filter((r) => r.payment_id === paymentId) }),
+        );
+      }
+      if (state.refund === 'refused') {
+        return Promise.resolve(
+          Response.json({ error: { code: 'BAD_REQUEST_ERROR' } }, { status: 400 }),
         );
       }
       const body = JSON.parse(init.body as string) as { amount: number; receipt: string };

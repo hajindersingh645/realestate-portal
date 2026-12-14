@@ -1,3 +1,4 @@
+import { Migration20261214140000_refund_attempts } from '../migrations/Migration20261214140000_refund_attempts.js';
 import { Migration20261214130000_refunds } from '../migrations/Migration20261214130000_refunds.js';
 import { Refund } from './modules/refunds/refunds.entities.js';
 import { Migration20261214120000_stage_rewards } from '../migrations/Migration20261214120000_stage_rewards.js';
@@ -38,6 +39,7 @@ export const MIGRATIONS = [
   Migration20261213180000_mandates,
   Migration20261214120000_stage_rewards,
   Migration20261214130000_refunds,
+  Migration20261214140000_refund_attempts,
 ];
 
 export async function createBillingOrm(clientUrl: string, schema: string): Promise<Orm> {

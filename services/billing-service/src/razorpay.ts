@@ -16,6 +16,9 @@ export interface GatewayPayment {
   token_id?: string;
 }
 
+/** A definite no (4xx): sending the same request again will not change the answer. */
+export class GatewayRefusedError extends UpstreamError {}
+
 async function call<T>(
   keys: RazorpayKeys,
   path: string,
@@ -34,7 +37,10 @@ async function call<T>(
   } catch {
     throw new UpstreamError('The payment gateway did not answer');
   }
-  if (!response.ok) throw new UpstreamError('The payment gateway refused the request');
+  if (response.status >= 400 && response.status < 500) {
+    throw new GatewayRefusedError('The payment gateway refused the request');
+  }
+  if (!response.ok) throw new UpstreamError('The payment gateway did not answer');
   return (await response.json()) as T;
 }
 
@@ -100,7 +106,7 @@ export async function fetchPaymentRefunds(
   keys: RazorpayKeys,
   paymentId: string,
 ): Promise<GatewayRefund[]> {
-  const path = `/payments/${encodeURIComponent(paymentId)}/refunds`;
+  const path = `/payments/${encodeURIComponent(paymentId)}/refunds?count=100`;
   return (await call<{ items: GatewayRefund[] }>(keys, path)).items;
 }
 

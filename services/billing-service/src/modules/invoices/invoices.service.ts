@@ -13,6 +13,8 @@ import { renderInvoice, type InvoiceData } from './pdf.js';
 export interface InvoiceView {
   id: string;
   number: string;
+  /** `invoice` or `credit_note`. */
+  kind: string;
   issuedAt: string;
   currency: string;
   total: string;
@@ -40,7 +42,7 @@ export async function listInvoices(
   const [at, lastId] = cursor === undefined ? [null, null] : decodeCursor(cursor);
   const rows = await sql<InvoiceView>(
     em,
-    `select i.id, i.number, i.currency, i.total_amount::text as total, o.purpose,
+    `select i.id, i.number, i.kind, i.currency, i.total_amount::text as total, o.purpose,
             i.pdf_blob is not null as ready,
             to_char(i.issued_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "issuedAt"
        from invoices i join orders o on o.id = i.order_id
@@ -86,9 +88,10 @@ export async function storeInvoicePdf(
 ): Promise<void> {
   const [row] = await sql<InvoiceData & { issuedAt: string }>(
     em,
-    `select number, issued_at as "issuedAt", currency, seller, customer, lines, tax,
+    `select number, kind, (select r.number from invoices r where r.id = i.ref_invoice_id) as against,
+            issued_at as "issuedAt", currency, seller, customer, lines, tax,
             total_amount::text as total
-       from invoices where id = ? and pdf_blob is null`,
+       from invoices i where id = ? and pdf_blob is null`,
     [id],
   );
   if (row === undefined) return;

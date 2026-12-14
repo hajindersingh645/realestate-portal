@@ -7,7 +7,14 @@ const Query = Type.Object({
   group: Type.Unsafe<LookupGroup>({ type: 'string', enum: [...LOOKUP_GROUPS] }),
 });
 const Response = Type.Object({
-  data: Type.Array(Type.Object({ code: Type.String(), isActive: Type.Boolean() })),
+  data: Type.Array(
+    Type.Object({
+      code: Type.String(),
+      label: Type.String(),
+      isActive: Type.Boolean(),
+      meta: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
+    }),
+  ),
 });
 
 /** Asked by other services. `public` here; the gateway refuses every `/internal` path. */

@@ -21,6 +21,7 @@ export function InvoicesPage() {
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 p-3 text-sm"
           >
             <span>
+              {i.kind === 'credit_note' ? 'Credit note ' : ''}
               {i.number} · {formatDateTime(i.issuedAt)} · {money(i.total, i.currency)}
             </span>
             {i.ready ? (

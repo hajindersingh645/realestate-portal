@@ -121,10 +121,17 @@ export async function runSeed(em: Em, producer: string, locale: string): Promise
   for (const lookup of TRICITY_SEED.lookups) {
     const inserted = await sql<IdRow>(
       em,
-      `insert into lookups (id, "group", code, label, is_active, sort, created_at, updated_at)
-       values (?, ?, ?, ?, true, ?, now(), now())
+      `insert into lookups (id, "group", code, label, is_active, sort, meta, created_at, updated_at)
+       values (?, ?, ?, ?, true, ?, ?::jsonb, now(), now())
        on conflict do nothing returning id`,
-      [randomUUID(), lookup.group, lookup.code, lookup.label, lookup.sort],
+      [
+        randomUUID(),
+        lookup.group,
+        lookup.code,
+        lookup.label,
+        lookup.sort,
+        lookup.meta === undefined ? null : JSON.stringify(lookup.meta),
+      ],
     );
     result.lookups += inserted.length;
   }

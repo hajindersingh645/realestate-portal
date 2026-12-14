@@ -82,7 +82,7 @@ async function unlocked() {
 }
 
 const record = (lead: { caller: LeadCaller; unlockId: string }, input: StageInput) =>
-  recordStage(em(), CATALOG, lead.caller, lead.unlockId, input);
+  recordStage(em(), CATALOG, 'lead-service', lead.caller, lead.unlockId, input);
 
 test('a new lead is at stage new; stages move forward and may skip', async () => {
   const lead = await unlocked();
@@ -183,4 +183,20 @@ test('the stage history cannot be edited by the service', async () => {
       "select has_table_privilege('svc_lead_app', 'lead.lead_stage_events', 'UPDATE,DELETE') as yes",
     ),
   ).resolves.toEqual([{ yes: false }]);
+});
+
+test('recording a stage queues lead.stage.reached once per stage', async () => {
+  const lead = await unlocked();
+
+  await record(lead, { stage: 'contacted' });
+  await expect(record(lead, { stage: 'contacted' })).rejects.toMatchObject({ httpStatus: 409 });
+
+  const events = await sql<{ payload: unknown }>(
+    em(),
+    `select envelope->'payload' as payload from outbox_events
+      where routing_key = 'lead.stage.reached'`,
+  );
+  expect(events.map((e) => e.payload)).toEqual([
+    { unlockId: lead.unlockId, accountId: lead.caller.accountId, stage: 'contacted' },
+  ]);
 });

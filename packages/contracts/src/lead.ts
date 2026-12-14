@@ -27,6 +27,25 @@ export interface RequirementDecisionPayload {
 export const REQUIREMENT_DECISIONS = ['approve', 'reject', 'hide', 'fake'] as const;
 export type RequirementDecision = (typeof REQUIREMENT_DECISIONS)[number];
 
+/** A lead reached a pipeline stage, once per stage: billing may pay a reward. */
+export interface LeadStageReachedPayload {
+  unlockId: string;
+  accountId: string;
+  stage: string;
+}
+
+/** A dispute was decided; the professional is told the result and, if rejected, why. */
+export interface LeadDisputeDecidedPayload {
+  disputeId: string;
+  unlockId: string;
+  requirementId: string;
+  accountId: string;
+  /** Who unlocked the lead: the person to tell. */
+  userId: string;
+  status: 'approved' | 'rejected';
+  decisionNote: string;
+}
+
 /** Sent once when an unlock is paid: the buyer is told who now has their contact. */
 export interface LeadUnlockedPayload {
   requirementId: string;

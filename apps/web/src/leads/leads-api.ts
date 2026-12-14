@@ -37,6 +37,14 @@ export interface LeadTimeline {
     createdAt: string;
   }[];
   notes: { id: string; body: string; createdAt: string }[];
+  /** The latest dispute on this lead, if one was raised. */
+  dispute: {
+    status: string;
+    reasonCode: string;
+    detail: string | null;
+    decisionNote: string | null;
+    createdAt: string;
+  } | null;
 }
 
 const timelineKey = (unlockId: string) => ['leads', unlockId];
@@ -48,8 +56,8 @@ export function useLead(unlockId: string) {
   });
 }
 
-/** `stage` moves the lead on; `notes` adds a private note. Both answer the new timeline. */
-export function useLeadChange(unlockId: string, kind: 'stage' | 'notes') {
+/** `stage` moves the lead on, `notes` adds a private note, `dispute` reports a bad lead. All answer the new timeline. */
+export function useLeadChange(unlockId: string, kind: 'stage' | 'notes' | 'dispute') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: object) =>

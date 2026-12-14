@@ -11,6 +11,9 @@ export const LOOKUP_GROUPS = [
   'specialisation',
   'area_unit',
   'lost_reason',
+  'dispute_reason',
+  'dispute_action',
+  'dispute_outcome',
 ] as const;
 export type LookupGroup = (typeof LOOKUP_GROUPS)[number];
 

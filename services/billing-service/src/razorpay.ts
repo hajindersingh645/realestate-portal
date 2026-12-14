@@ -16,6 +16,9 @@ export interface GatewayPayment {
   token_id?: string;
 }
 
+/** A definite no (4xx): sending the same request again will not change the answer. */
+export class GatewayRefusedError extends UpstreamError {}
+
 async function call<T>(
   keys: RazorpayKeys,
   path: string,
@@ -34,7 +37,10 @@ async function call<T>(
   } catch {
     throw new UpstreamError('The payment gateway did not answer');
   }
-  if (!response.ok) throw new UpstreamError('The payment gateway refused the request');
+  if (response.status >= 400 && response.status < 500) {
+    throw new GatewayRefusedError('The payment gateway refused the request');
+  }
+  if (!response.ok) throw new UpstreamError('The payment gateway did not answer');
   return (await response.json()) as T;
 }
 
@@ -75,6 +81,33 @@ export async function createCustomer(
     fail_existing: '0',
   });
   return created.id;
+}
+
+export interface GatewayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  /** Our refund id, sent when it was created. */
+  receipt?: string | null;
+  status: string;
+}
+
+/** Asks for money back on a captured payment; our refund id goes as the receipt. */
+export async function createRefund(
+  keys: RazorpayKeys,
+  paymentId: string,
+  refund: { amount: number; receipt: string },
+): Promise<GatewayRefund> {
+  const path = `/payments/${encodeURIComponent(paymentId)}/refunds`;
+  return await call<GatewayRefund>(keys, path, { ...refund, speed: 'normal' });
+}
+
+export async function fetchPaymentRefunds(
+  keys: RazorpayKeys,
+  paymentId: string,
+): Promise<GatewayRefund[]> {
+  const path = `/payments/${encodeURIComponent(paymentId)}/refunds?count=100`;
+  return (await call<{ items: GatewayRefund[] }>(keys, path)).items;
 }
 
 /** Debits a mandate for an order. The result also arrives by webhook. */

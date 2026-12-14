@@ -1,3 +1,5 @@
+import { DisputePage } from './disputes/DisputePage';
+import { DisputesPage } from './disputes/DisputesPage';
 import { NotFoundPage, RequireSession } from '@hanu/web-kit';
 import { Route, Routes } from 'react-router';
 import { InvoicesPage } from './billing/InvoicesPage';
@@ -49,6 +51,8 @@ export function AppRoutes() {
           <Route path="/professionals/:id" element={<ProfessionalDetailPage />} />
           <Route path={PATHS.requirements} element={<RequirementsPage />} />
           <Route path="/requirements/:id" element={<RequirementDetailPage />} />
+          <Route path={PATHS.disputes} element={<DisputesPage />} />
+          <Route path="/disputes/:id" element={<DisputePage />} />
           <Route path={PATHS.listings} element={<ListingsPage />} />
           <Route path={PATHS.listingFlags} element={<ListingFlagsPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />

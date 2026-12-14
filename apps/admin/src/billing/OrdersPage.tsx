@@ -1,11 +1,15 @@
-import { Button, PageHeader } from '@hanu/web-kit';
+import { Button, PageHeader, useCan } from '@hanu/web-kit';
+import { useState } from 'react';
 import { formatDateTime } from '../access/access-api';
-import { usePaged } from './billing-api';
+import { usePaged, type Order } from './billing-api';
+import { OrderRefunds } from './OrderRefunds';
 import { money } from './money';
 
 export function OrdersPage() {
   const orders = usePaged('orders');
   const rows = orders.data?.pages.flatMap((page) => page.data);
+  const canRefund = useCan('admin.billing.refund');
+  const [refunding, setRefunding] = useState<Order | null>(null);
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -21,6 +25,16 @@ export function OrdersPage() {
             <p className="text-xs text-zinc-500">
               {o.status} · {formatDateTime(o.createdAt)} · {o.id}
             </p>
+            {canRefund && o.status === 'paid' ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRefunding(o);
+                }}
+              >
+                Refund
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -35,6 +49,14 @@ export function OrdersPage() {
           Load more
         </Button>
       ) : null}
+      {refunding === null ? null : (
+        <OrderRefunds
+          order={refunding}
+          onClose={() => {
+            setRefunding(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -151,6 +151,7 @@ export function BillingPage() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 p-3 text-sm"
             >
               <span>
+                {invoice.kind === 'credit_note' ? 'Credit note ' : ''}
                 {invoice.number} · {day(invoice.issuedAt)} · {money(invoice.total)}
               </span>
               {invoice.ready ? (

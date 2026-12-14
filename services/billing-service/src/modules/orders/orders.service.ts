@@ -20,6 +20,7 @@ import {
   type GatewayPayment,
 } from '../../razorpay.js';
 import { autoRenewOpen, cancelByToken, recordConsent, type Cancelled } from '../mandates/index.js';
+import { settleRefund } from '../refunds/refunds.service.js';
 import { markPaid } from './mark-paid.js';
 import { itemId, price, splitTax, type Buyer, type OrderInput } from './pricing.js';
 
@@ -283,6 +284,33 @@ const TokenBody = Type.Object({
   }),
 });
 const WITHDRAWN = new Set(['token.cancelled', 'token.rejected', 'token.paused']);
+const RefundBody = Type.Object({
+  event: Type.String(),
+  payload: Type.Object({
+    refund: Type.Object({
+      entity: Type.Object({
+        id: Type.String(),
+        payment_id: Type.String(),
+        amount: Type.Integer(),
+        receipt: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+        status: Type.String(),
+      }),
+    }),
+  }),
+});
+const REFUND_EVENTS = new Set(['refund.processed', 'refund.failed']);
+
+/** False when this delivery was already handled. Written in the caller's transaction. */
+async function remember(tx: Em, delivery: { body: string; eventId: string }): Promise<boolean> {
+  const [fresh] = await sql(
+    tx,
+    `insert into webhook_events (id, gateway, event_id, payload, processed_at)
+     values (?, 'razorpay', ?, ?::jsonb, now()) on conflict (gateway, event_id) do nothing
+     returning id`,
+    [uuidv7(), delivery.eventId, delivery.body],
+  );
+  return fresh !== undefined;
+}
 
 /**
  * The signature is checked over the exact bytes received. The event is remembered in the same
@@ -303,18 +331,19 @@ export async function handleWebhook(
     await cancelByToken(em, parsed.payload.token.entity.id);
     return 'handled';
   }
+  if (Value.Check(RefundBody, parsed) && REFUND_EVENTS.has(parsed.event)) {
+    const refund = parsed.payload.refund.entity;
+    return await em.transactional(async (tx) => {
+      if (!(await remember(tx, delivery))) return 'duplicate';
+      await settleRefund(tx, config.timezone, refund);
+      return 'handled';
+    });
+  }
   if (!Value.Check(WebhookBody, parsed) || !PAID_EVENTS.has(parsed.event)) return 'ignored';
   const payment = parsed.payload.payment.entity;
   const replaced: Cancelled[] = [];
   const result = await em.transactional(async (tx) => {
-    const [fresh] = await sql(
-      tx,
-      `insert into webhook_events (id, gateway, event_id, payload, processed_at)
-       values (?, 'razorpay', ?, ?::jsonb, now()) on conflict (gateway, event_id) do nothing
-       returning id`,
-      [uuidv7(), delivery.eventId, delivery.body],
-    );
-    if (fresh === undefined) return 'duplicate';
+    if (!(await remember(tx, delivery))) return 'duplicate';
     const [order] = await sql<{ id: string }>(
       tx,
       'select id from orders where gateway_order_id = ?',

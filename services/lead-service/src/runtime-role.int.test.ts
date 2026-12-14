@@ -49,3 +49,13 @@ test('the lead runtime role, on settings, cannot update or delete', async () => 
     /permission denied/,
   );
 });
+
+test.each(['lead_stage_events', 'lead_dispute_entries'])(
+  'the lead runtime role, on %s, cannot update or delete',
+  async (table) => {
+    const em = appOrm.em.fork();
+
+    await expect(sql(em, `update ${table} set id = id`)).rejects.toThrow(/permission denied/);
+    await expect(sql(em, `delete from ${table}`)).rejects.toThrow(/permission denied/);
+  },
+);

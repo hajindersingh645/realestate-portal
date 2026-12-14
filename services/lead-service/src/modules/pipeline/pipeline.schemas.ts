@@ -31,6 +31,16 @@ export const Timeline = Type.Object({
   stage: Str,
   events: Events,
   notes: Type.Array(Type.Object({ id: Str, userId: Str, body: Str, createdAt: Str })),
+  dispute: Type.Union([
+    Type.Object({
+      status: Str,
+      reasonCode: Str,
+      detail: Nullable,
+      decisionNote: Nullable,
+      createdAt: Str,
+    }),
+    Type.Null(),
+  ]),
 });
 export const StaffLeads = Type.Object({
   data: Type.Array(

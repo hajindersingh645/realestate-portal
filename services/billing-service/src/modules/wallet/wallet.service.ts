@@ -173,13 +173,16 @@ export async function charge(em: Em, input: ChargeInput): Promise<ChargeResult> 
  */
 export async function refundCharge(em: Em, key: string): Promise<ChargeResult> {
   return await em.transactional(async (tx) => {
-    const [tombstone] = await sql(
+    const [tombstone] = await sql<{ id: string }>(
       tx,
       `insert into charges (id, idempotency_key, status, refunded_at)
        values (?, ?, 'refunded', now()) on conflict (idempotency_key) do nothing returning id`,
       [uuidv7(), key],
     );
-    if (tombstone !== undefined) return result('refunded');
+    if (tombstone !== undefined) {
+      await reverseRewards(tx, key, tombstone.id);
+      return result('refunded');
+    }
     const [old] = await sql<{
       id: string;
       accountId: string;
@@ -197,6 +200,7 @@ export async function refundCharge(em: Em, key: string): Promise<ChargeResult> {
     await sql(tx, `update charges set status = 'refunded', refunded_at = now() where id = ?`, [
       old.id,
     ]);
+    await reverseRewards(tx, key, old.id);
     if (old.status !== 'applied') return result('refunded');
     if (old.source === 'quota') {
       await sql(
@@ -223,6 +227,30 @@ export async function refundCharge(em: Em, key: string): Promise<ChargeResult> {
     }
     return result('refunded');
   });
+}
+
+/**
+ * A refunded lead keeps no stage rewards: what is left in its reward lots is taken back. Points
+ * already spent are not taken from other lots (plan ruling 6).
+ */
+async function reverseRewards(tx: Em, key: string, chargeId: string): Promise<void> {
+  const lots = await sql<{ id: string; accountId: string; left: number }>(
+    tx,
+    `update point_lots l set points_remaining = 0
+       from (select id, points_remaining from point_lots
+              where starts_with(reward_key, ?) and points_remaining > 0 for update) old
+      where l.id = old.id
+      returning l.id, l.account_id as "accountId", old.points_remaining as "left"`,
+    [`${key}:`],
+  );
+  for (const lot of lots) {
+    await sql(
+      tx,
+      `insert into point_ledger (id, account_id, lot_id, charge_id, delta, reason)
+       values (?, ?, ?, ?, ?, 'reward_reversed')`,
+      [uuidv7(), lot.accountId, lot.id, chargeId, -lot.left],
+    );
+  }
 }
 
 export async function getEntitlements(em: Em, accountId: string): Promise<Entitlements> {

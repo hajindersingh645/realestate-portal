@@ -43,3 +43,13 @@ test('renderInvoice makes a PDF', async () => {
 
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
 });
+
+test('invoiceRows, for a credit note, names it and the invoice it corrects', () => {
+  const rows = invoiceRows(
+    { ...invoice, kind: 'credit_note', number: 'HPC/26-27/000001', against: 'HP/26-27/000007' },
+    'Asia/Kolkata',
+  );
+
+  expect(rows).toContainEqual(['Credit note number', 'HPC/26-27/000001']);
+  expect(rows).toContainEqual(['Against invoice', 'HP/26-27/000007']);
+});

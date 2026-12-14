@@ -122,13 +122,17 @@ export async function deleteLookup(em: Em, id: string, actor: Actor): Promise<vo
 }
 
 /** Codes of one group for another service: an inactive one may be on old records, not new ones. */
-export async function lookupStates(
-  em: Em,
-  group: string,
-): Promise<{ code: string; isActive: boolean }[]> {
-  return await sql<{ code: string; isActive: boolean }>(
+export interface LookupState {
+  code: string;
+  label: string;
+  isActive: boolean;
+  meta: Record<string, unknown> | null;
+}
+
+export async function lookupStates(em: Em, group: string): Promise<LookupState[]> {
+  return await sql<LookupState>(
     em,
-    `select code, is_active as "isActive" from lookups
+    `select code, label, is_active as "isActive", meta from lookups
       where "group" = ? and deleted_at is null order by sort, code`,
     [group],
   );

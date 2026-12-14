@@ -24,12 +24,36 @@ import {
   listMyLeads,
   listPublicRequirements,
   listUnlocksForBuyer,
+  sweepPendingUnlocks,
   unlockRequirement,
   type LeadCaller,
 } from './leads.service.js';
 
 const deps = { catalogUrl: CATALOG, identityUrl: IDENTITY };
-const net = setupServer(...catalogHandlers, ...identityHandlers);
+const BILLING = 'http://billing.test';
+const urls = { billingUrl: BILLING, identityUrl: IDENTITY };
+
+/** billing-service, intercepted: what it answers, and what it was asked. */
+let billing: 'applied' | 'declined' | 'down' = 'applied';
+let charges: { idempotencyKey: string; accountId: string; action: string }[] = [];
+let refunds: string[] = [];
+const billingHandlers = [
+  http.post(`${BILLING}/internal/charges`, async ({ request }) => {
+    charges.push((await request.json()) as (typeof charges)[number]);
+    if (billing === 'down') return new HttpResponse(null, { status: 503 });
+    return HttpResponse.json(
+      billing === 'applied'
+        ? { status: 'applied', source: 'quota' }
+        : { status: 'declined', reason: 'insufficient_points' },
+    );
+  }),
+  http.post(`${BILLING}/internal/charges/:key/refund`, ({ params }) => {
+    if (billing === 'down') return new HttpResponse(null, { status: 503 });
+    refunds.push(String(params.key));
+    return HttpResponse.json({ status: 'refunded' });
+  }),
+];
+const net = setupServer(...catalogHandlers, ...identityHandlers, ...billingHandlers);
 let orm: Orm;
 
 beforeAll(async () => {
@@ -40,7 +64,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await truncateLead(orm.em.fork());
-  await sql(orm.em.fork(), "delete from settings where key = 'lead.unlock.free' and version > 1");
+  billing = 'applied';
+  charges = [];
+  refunds = [];
 });
 
 afterEach(() => {
@@ -66,7 +92,25 @@ const pro = (accountId = randomUUID(), accountStatus = 'approved'): LeadCaller =
   accountStatus,
 });
 const unlock = (caller: LeadCaller, id: string) =>
-  unlockRequirement(orm.em.fork(), caller, buyer(caller.userId), id);
+  unlockRequirement(orm.em.fork(), urls, caller, buyer(caller.userId), id);
+const lead = async (caller: LeadCaller, id: string) => {
+  const result = await unlock(caller, id);
+  if (result === 'processing') throw new Error('still processing');
+  return result;
+};
+const sweep = () => sweepPendingUnlocks(orm.em.fork(), urls, 'lead-service');
+const age = (minutes: number) =>
+  sql(orm.em.fork(), 'update lead_unlocks set unlocked_at = now() - make_interval(mins => ?)', [
+    minutes,
+  ]);
+const state = async () => {
+  const unlocks = await sql<{ status: string }>(
+    orm.em.fork(),
+    'select status from lead_unlocks order by id',
+  );
+  const [r] = await sql<{ c: number }>(orm.em.fork(), 'select unlock_count as c from requirements');
+  return { unlocks: unlocks.map((u) => u.status), count: r?.c };
+};
 
 test('unlock, when 6 accounts click at once, lets 5 in and answers the 6th with LEAD_FULL', async () => {
   const id = await live();
@@ -87,7 +131,7 @@ test('unlock, on a double click by one account, keeps one unlock and counts it o
   const id = await live();
   const caller = pro();
 
-  const [a, b] = [await unlock(caller, id), await unlock(caller, id)];
+  const [a, b] = [await lead(caller, id), await lead(caller, id)];
 
   expect(a.unlockId).toBe(b.unlockId);
   expect(a.buyer).toEqual({ name: 'Asha', phone: '+919815012345' });
@@ -107,7 +151,7 @@ test('unlock, on two simultaneous clicks by one account, answers both with the s
   const id = await live();
   const caller = pro();
 
-  const [a, b] = await Promise.all([unlock(caller, id), unlock(caller, id)]);
+  const [a, b] = await Promise.all([lead(caller, id), lead(caller, id)]);
 
   expect(a.unlockId).toBe(b.unlockId);
   const [row] = await sql<{ c: number }>(
@@ -141,18 +185,109 @@ test('unlock and public view, for an expired or hidden requirement, return 404',
   expect((await listPublicRequirements(orm.em.fork(), {})).data).toEqual([]);
 });
 
-test('unlock, when lead.unlock.free is turned off, returns UNLOCKS_UNAVAILABLE', async () => {
+test('unlock charges billing with the unlock id and tells the buyer once', async () => {
   const id = await live();
-  await sql(
+  const caller = pro();
+
+  const first = await lead(caller, id);
+  await lead(caller, id);
+
+  expect(charges).toEqual([
+    {
+      idempotencyKey: first.unlockId,
+      accountId: caller.accountId,
+      action: 'lead.unlock',
+      referenceId: id,
+    },
+  ]);
+  const events = await sql(
     orm.em.fork(),
-    `insert into settings (key, version, value, changed_by, changed_at)
-     select key, version + 1, 'false', null, now() from settings
-      where key = 'lead.unlock.free' order by version desc limit 1`,
+    "select 1 from outbox_events where routing_key = 'lead.unlocked'",
   );
+  expect(events).toHaveLength(1);
+});
 
-  const err = await unlock(pro(), id).catch((e: unknown) => e);
+test('a declined unlock answers 402, frees the slot and may be tried again', async () => {
+  const id = await live();
+  const caller = pro();
+  billing = 'declined';
 
-  expect(err).toMatchObject({ code: 'UNLOCKS_UNAVAILABLE', httpStatus: 409 });
+  await expect(unlock(caller, id)).rejects.toMatchObject({
+    code: 'INSUFFICIENT_POINTS',
+    httpStatus: 402,
+  });
+  expect(await state()).toEqual({ unlocks: ['failed'], count: 0 });
+
+  billing = 'applied';
+  await lead(caller, id);
+  expect(await state()).toEqual({ unlocks: ['failed', 'active'], count: 1 });
+});
+
+test('when billing does not answer, the unlock waits without a contact until the sweep', async () => {
+  const id = await live();
+  const caller = pro();
+  billing = 'down';
+
+  expect(await unlock(caller, id)).toBe('processing');
+  expect((await listMyLeads(orm.em.fork(), caller, undefined)).data).toEqual([]);
+  expect(await state()).toEqual({ unlocks: ['pending'], count: 1 });
+
+  billing = 'applied';
+  await age(2);
+  await sweep();
+
+  expect(await state()).toEqual({ unlocks: ['active'], count: 1 });
+  expect(new Set(charges.map((c) => c.idempotencyKey)).size).toBe(1);
+  expect((await listMyLeads(orm.em.fork(), caller, undefined)).data).toHaveLength(1);
+});
+
+test('a sweep leaves an unlock younger than a minute to its own request', async () => {
+  const id = await live();
+  billing = 'down';
+  await unlock(pro(), id);
+  billing = 'applied';
+
+  await sweep();
+
+  expect(await state()).toEqual({ unlocks: ['pending'], count: 1 });
+});
+
+test('after 15 minutes the sweep refunds and frees the slot, but not while billing is down', async () => {
+  const id = await live();
+  billing = 'down';
+  await unlock(pro(), id);
+  await age(16);
+
+  await sweep();
+  expect(await state()).toEqual({ unlocks: ['pending'], count: 1 });
+
+  net.use(
+    http.post(`${BILLING}/internal/charges`, () => new HttpResponse(null, { status: 503 })),
+    http.post(`${BILLING}/internal/charges/:key/refund`, ({ params }) => {
+      refunds.push(String(params.key));
+      return HttpResponse.json({ status: 'refunded' });
+    }),
+  );
+  await sweep();
+
+  expect(await state()).toEqual({ unlocks: ['failed'], count: 0 });
+  expect(refunds).toHaveLength(1);
+});
+
+test('a pending unlock of a requirement that stopped being live is refunded, not charged', async () => {
+  const id = await live();
+  billing = 'down';
+  await unlock(pro(), id);
+  billing = 'applied';
+  charges = [];
+  await sql(orm.em.fork(), "update requirements set status = 'hidden'");
+  await age(2);
+
+  await sweep();
+
+  expect(charges).toEqual([]);
+  expect(refunds).toHaveLength(1);
+  expect(await state()).toEqual({ unlocks: ['failed'], count: 0 });
 });
 
 test('my leads, for the unlocking account only, shows the buyer contact', async () => {
@@ -209,7 +344,7 @@ test('unlocked by, for the owner, lists accounts with names, and without them wh
   const buyerId = randomUUID();
   const id = await live(buyerId);
   const account = randomUUID();
-  await unlock(pro(account), id);
+  await lead(pro(account), id);
   net.use(
     http.get(`${IDENTITY}/internal/accounts`, () =>
       HttpResponse.json({
@@ -241,4 +376,18 @@ test('unlocked by, for the owner, lists accounts with names, and without them wh
   await expect(
     listUnlocksForBuyer(orm.em.fork(), randomUUID(), id, IDENTITY),
   ).rejects.toBeInstanceOf(NotFoundError);
+});
+
+test('a charge applied after the unlock was released by a parallel request is refunded', async () => {
+  const id = await live();
+  net.use(
+    http.post(`${BILLING}/internal/charges`, async () => {
+      await sql(orm.em.fork(), "update lead_unlocks set status = 'failed'");
+      return HttpResponse.json({ status: 'applied', source: 'quota' });
+    }),
+  );
+
+  await expect(unlock(pro(), id)).rejects.toMatchObject({ code: 'UNLOCK_CANCELLED' });
+
+  expect(refunds).toHaveLength(1);
 });

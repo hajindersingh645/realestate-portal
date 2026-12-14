@@ -7,25 +7,41 @@ export class UpstreamError extends AppError {
   }
 }
 
-/**
- * "Ask" another service: GET `/internal/*` with a timeout. Reads need no idempotency key;
- * a later internal write helper adds one.
- */
-export async function internalGet<T>(
-  baseUrl: string,
-  path: string,
-  opts: { timeoutMs?: number } = {},
-): Promise<T> {
+async function internalCall<T>(url: string, timeoutMs: number, init: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}${path}`, {
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 2000),
-    });
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     throw new UpstreamError();
   }
   if (!response.ok) throw new UpstreamError();
   return (await response.json()) as T;
+}
+
+/** "Ask" another service: GET `/internal/*` with a timeout. Reads need no idempotency key. */
+export async function internalGet<T>(
+  baseUrl: string,
+  path: string,
+  opts: { timeoutMs?: number } = {},
+): Promise<T> {
+  return await internalCall<T>(`${baseUrl}${path}`, opts.timeoutMs ?? 2000, {});
+}
+
+/**
+ * POST `/internal/*` with a timeout. A write: the body must carry an idempotency key, because a
+ * timeout leaves the caller not knowing whether it happened, and it will send it again.
+ */
+export async function internalPost<T>(
+  baseUrl: string,
+  path: string,
+  body: unknown,
+  opts: { timeoutMs?: number } = {},
+): Promise<T> {
+  return await internalCall<T>(`${baseUrl}${path}`, opts.timeoutMs ?? 3000, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 }
 
 /** A place a requirement, account or listing covers: the location and the city it is in. */

@@ -5,6 +5,8 @@ export interface ListingConfig extends ServiceConfig {
   identityInternalUrl: string;
   /** catalog-service inside the network, for `/internal/*` (locations, types, unit conversions). */
   catalogInternalUrl: string;
+  /** billing-service inside the network: entitlements and listing charges. */
+  billingInternalUrl: string;
   blob: BlobConfig;
 }
 
@@ -22,6 +24,7 @@ export function loadListingConfig(env: NodeJS.ProcessEnv): ListingConfig {
     ...loadConfig(env),
     identityInternalUrl: url(env, 'IDENTITY_INTERNAL_URL'),
     catalogInternalUrl: url(env, 'CATALOG_INTERNAL_URL'),
+    billingInternalUrl: url(env, 'BILLING_INTERNAL_URL'),
     blob: {
       connectionString: required(env, 'BLOB_CONNECTION_STRING'),
       privateContainer: required(env, 'BLOB_PRIVATE_CONTAINER'),

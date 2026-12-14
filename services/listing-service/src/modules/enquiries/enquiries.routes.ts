@@ -5,11 +5,11 @@ import { listMyEnquiries, sendEnquiry } from './enquiries.service.js';
 const Str = Type.String();
 const Nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 const EnquiryProps = { id: Str, listingId: Str, message: Str, createdAt: Str };
-const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody };
+const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody, 409: ErrorBody };
 
 export function registerEnquiryRoutes(
   app: App,
-  deps: { orm: Orm; identityUrl: string; timezone: string },
+  deps: { orm: Orm; identityUrl: string; billingUrl: string; timezone: string },
 ): void {
   const em = () => deps.orm.em.fork();
 
@@ -30,6 +30,7 @@ export function registerEnquiryRoutes(
       if (request.auth === undefined) throw new UnauthorizedError();
       const enquiry = await sendEnquiry(
         em(),
+        deps.billingUrl,
         request.auth.userId,
         request.params.id,
         request.body.message,

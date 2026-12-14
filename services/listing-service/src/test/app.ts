@@ -12,6 +12,7 @@ export async function testApp(perms: string[] = [], claims: Record<string, unkno
     jwtPublicKey: keys.publicKeyPem,
     identityInternalUrl: 'http://identity.test',
     catalogInternalUrl: 'http://catalog.test',
+    billingInternalUrl: 'http://billing.test',
     blob: { connectionString: 'x', privateContainer: 'p', publicContainer: 'q' },
     platform: {
       country: 'IN',

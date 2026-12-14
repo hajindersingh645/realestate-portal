@@ -7,6 +7,7 @@ const full = {
   IDENTITY_URL: 'http://localhost:3001',
   LEAD_URL: 'http://localhost:3003',
   LISTING_URL: 'http://localhost:3004',
+  BILLING_URL: 'http://localhost:3005',
   CORS_ORIGINS: 'http://localhost:5173, http://localhost:5174',
   RATE_LIMIT_MAX: '300',
   AUTH_RATE_LIMIT_MAX: '10',
@@ -45,6 +46,7 @@ test('loadGatewayConfig, when every variable is set, returns routes and trimmed 
       upstream: 'http://localhost:3004',
       rewritePrefix: '/listing',
     },
+    { prefix: '/api/v1/billing', upstream: 'http://localhost:3005', rewritePrefix: '' },
   ]);
   expect(config.jwtPublicKey).toBe('line1\nline2');
 });

@@ -27,6 +27,7 @@ export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStor
   registerAuth(app, { publicKeyPem: deps.config.jwtPublicKey });
   registerListingRoutes(app, {
     orm: deps.orm,
+    billingUrl: deps.config.billingInternalUrl,
     serviceName: deps.config.serviceName,
     blob: deps.blob,
     listings: {
@@ -41,16 +42,19 @@ export function buildApp(deps: { orm: Orm; config: ListingConfig; blob: BlobStor
   });
   registerModerationRoutes(app, {
     orm: deps.orm,
+    billingUrl: deps.config.billingInternalUrl,
     serviceName: deps.config.serviceName,
     blob: deps.blob,
   });
   registerPublicRoutes(app, {
     orm: deps.orm,
+    billingUrl: deps.config.billingInternalUrl,
     blob: deps.blob,
     identityUrl: deps.config.identityInternalUrl,
   });
   registerEnquiryRoutes(app, {
     orm: deps.orm,
+    billingUrl: deps.config.billingInternalUrl,
     identityUrl: deps.config.identityInternalUrl,
     timezone: deps.config.platform.timezone,
   });

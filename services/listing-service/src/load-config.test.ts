@@ -16,6 +16,7 @@ const full = {
   PLATFORM_AREA_BASE_UNIT: 'sqft',
   IDENTITY_INTERNAL_URL: 'http://localhost:3001/',
   CATALOG_INTERNAL_URL: 'http://localhost:3002',
+  BILLING_INTERNAL_URL: 'http://localhost:3005',
   BLOB_CONNECTION_STRING: 'UseDevelopmentStorage=true',
   BLOB_PRIVATE_CONTAINER: 'listing-private',
   BLOB_PUBLIC_CONTAINER: 'listing-public',
@@ -26,6 +27,7 @@ test('loadListingConfig, when every variable is set, returns the internal URLs w
 
   expect(config.identityInternalUrl).toBe('http://localhost:3001');
   expect(config.catalogInternalUrl).toBe('http://localhost:3002');
+  expect(config.billingInternalUrl).toBe('http://localhost:3005');
 });
 
 test('loadListingConfig, without IDENTITY_INTERNAL_URL, throws naming it', () => {

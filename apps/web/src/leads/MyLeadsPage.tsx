@@ -1,12 +1,16 @@
-import { DataList, EmptyState, PageHeader } from '@hanu/web-kit';
+import { Button, DataList, EmptyState, PageHeader, useCan } from '@hanu/web-kit';
+import { useState } from 'react';
 import { useReference } from '../api';
 import { formatMoney } from '../requirements/requirements-api';
 import { useMyLeads, type MyLead } from './leads-api';
+import { LeadProgress } from './LeadProgress';
 
 /** The requirements this account unlocked, with the buyer's name and phone. */
 export function MyLeadsPage() {
   const leads = useMyLeads();
   const reference = useReference();
+  const tracks = useCan('lead.manage_pipeline');
+  const [open, setOpen] = useState<MyLead | null>(null);
   const currency = reference.data?.platform.currency ?? 'INR';
   const locale = reference.data?.platform.locale ?? 'en-IN';
   const types = new Map((reference.data?.propertyTypes ?? []).map((t) => [t.id, t.name]));
@@ -23,6 +27,18 @@ export function MyLeadsPage() {
       {l.buyer.phone}
     </a>
   );
+
+  const progress = (l: MyLead) =>
+    tracks ? (
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(l);
+        }}
+      >
+        Progress
+      </Button>
+    ) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -47,6 +63,7 @@ export function MyLeadsPage() {
           { header: 'Phone', cell: call },
           { header: 'Looking for', cell: need },
           { header: 'Budget', cell: budget },
+          { header: 'Progress', cell: progress },
         ]}
         card={(l) => (
           <div className="flex flex-col gap-1 text-sm">
@@ -54,9 +71,19 @@ export function MyLeadsPage() {
             {call(l)}
             <span className="text-zinc-600">{need(l)}</span>
             <span className="text-zinc-600">{budget(l)}</span>
+            {progress(l)}
           </div>
         )}
       />
+      {open === null ? null : (
+        <LeadProgress
+          unlockId={open.unlockId}
+          buyerName={open.buyer.name}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -159,7 +159,7 @@ export class ListingActivation {
   @Property({ type: 'integer' })
   seq!: number;
 
-  /** `free` only while `listing.activation.free` is on (Phase 3); Phase 4 adds plan and points. */
+  /** `plan`, `points`, or `owner` for a private owner's free listing. */
   @Property({ type: 'text' })
   slotType!: string;
 

@@ -4,7 +4,8 @@ import type { Readable } from 'node:stream';
 export interface BlobConfig {
   connectionString: string;
   privateContainer: string;
-  publicContainer: string;
+  /** Left out by a service that never publishes, so no public container is made. */
+  publicContainer?: string;
 }
 
 /**
@@ -24,11 +25,18 @@ export interface BlobStore {
 export function createBlobStore(config: BlobConfig): BlobStore {
   const service = BlobServiceClient.fromConnectionString(config.connectionString);
   const privateC: ContainerClient = service.getContainerClient(config.privateContainer);
-  const publicC: ContainerClient = service.getContainerClient(config.publicContainer);
+  const published =
+    config.publicContainer === undefined
+      ? undefined
+      : service.getContainerClient(config.publicContainer);
+  const publicContainer = (): ContainerClient => {
+    if (published === undefined) throw new Error('This service has no public container');
+    return published;
+  };
   return {
     async ensureContainers() {
       await privateC.createIfNotExists();
-      await publicC.createIfNotExists({ access: 'blob' });
+      await published?.createIfNotExists({ access: 'blob' });
     },
     async put(name, bytes, contentType) {
       await privateC
@@ -42,20 +50,20 @@ export function createBlobStore(config: BlobConfig): BlobStore {
     },
     async publish(name) {
       // Same account, so the shared key authorises reading the private source.
-      const poller = await publicC
+      const poller = await publicContainer()
         .getBlobClient(name)
         .beginCopyFromURL(privateC.getBlobClient(name).url);
       await poller.pollUntilDone();
       return name;
     },
     async unpublish(publicName) {
-      await publicC.getBlobClient(publicName).deleteIfExists();
+      await publicContainer().getBlobClient(publicName).deleteIfExists();
     },
     async remove(name) {
       await privateC.getBlobClient(name).deleteIfExists();
     },
     publicUrl(publicName) {
-      return publicC.getBlobClient(publicName).url;
+      return publicContainer().getBlobClient(publicName).url;
     },
   };
 }

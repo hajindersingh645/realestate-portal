@@ -14,7 +14,9 @@ import {
   type Actor,
   type Em,
   type BlobStore,
+  AppError,
 } from '@hanu/service-kit';
+import { entitlements } from '../billing/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { Value } from 'typebox/value';
 import { flagDuplicates } from '../media/media.service.js';
@@ -279,15 +281,27 @@ async function notEditable(em: Em, seller: Seller, id: string): Promise<never> {
   throw new ConflictError(`A ${current.status} listing cannot be changed now`);
 }
 
+class NoPlanError extends AppError {
+  constructor() {
+    super('NO_SUBSCRIPTION', 'An active plan is needed to list a property', 402);
+  }
+}
+
 /** Draft or rejected, with at least one photo → staff review, then a duplicate check. */
 export async function submitListing(
   em: Em,
+  billingUrl: string,
   seller: Seller,
   actor: Actor,
   id: string,
 ): Promise<MyListing> {
   assertCanSell(seller);
   const [where, params] = own(seller);
+  // Told now rather than at approval; approval asks again and takes the slot.
+  if (seller.accountId !== undefined) {
+    const { subscribed } = await entitlements(billingUrl, seller.accountId);
+    if (!subscribed) throw new NoPlanError();
+  }
   await em.transactional(async (tx) => {
     const [row] = await sql<{ from: string }>(
       tx,

@@ -1,10 +1,11 @@
 import type { AccountDecision } from '@hanu/contracts';
-import { api, Button, ConfirmDialog, PageHeader } from '@hanu/web-kit';
+import { api, Button, ConfirmDialog, PageHeader, useCan } from '@hanu/web-kit';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatDateTime } from '../access/access-api';
+import { AccountBilling } from '../billing/AccountBilling';
 import { PATHS } from '../paths';
 import { AccountStatusBadge } from './AccountStatusBadge';
 import { ACTIONS, DECISION_ERRORS, useAccount, useDecision } from './professionals-api';
@@ -19,6 +20,7 @@ const MESSAGES = new Map<AccountDecision, string>([
 
 /** One account: profile, owner, areas and history, with the decisions its status allows. */
 export function ProfessionalDetailPage() {
+  const mayBill = useCan('admin.billing.manage');
   const id = useParams().id ?? '';
   const account = useAccount(id);
   const decision = useDecision(id);
@@ -109,6 +111,7 @@ export function ProfessionalDetailPage() {
           ))}
         </ol>
       </section>
+      {mayBill ? <AccountBilling accountId={a.id} /> : null}
       {choice === null ? null : (
         <ConfirmDialog
           open

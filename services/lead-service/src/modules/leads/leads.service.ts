@@ -1,4 +1,4 @@
-import { EXCHANGES } from '@hanu/contracts';
+import { EXCHANGES, ROUTING_KEYS, type LeadUnlockedPayload } from '@hanu/contracts';
 import {
   AppError,
   audit,
@@ -7,11 +7,13 @@ import {
   decodeCursor,
   encodeCursor,
   ForbiddenError,
-  getSetting,
   internalGet,
+  internalPost,
   NotFoundError,
   pgArray,
+  outboxAdd,
   sql,
+  UpstreamError,
   uuidv7,
   type Actor,
   type Em,
@@ -153,70 +155,267 @@ export interface LeadCaller {
   accountStatus?: string;
 }
 
-/** 409 with its own code so the dashboard can say "full" or "plans open soon". */
+/** Its own code, so the dashboard can say "full" or "buy a plan". */
 class LeadError extends AppError {
-  constructor(code: string, message: string) {
-    super(code, message, 409);
+  constructor(code: string, message: string, status = 409) {
+    super(code, message, status);
+  }
+}
+
+export interface LeadUrls {
+  billingUrl: string;
+  identityUrl: string;
+}
+
+interface Pending {
+  id: string;
+  requirementId: string;
+  accountId: string;
+  userId: string;
+}
+
+interface ChargeAnswer {
+  status: 'applied' | 'declined' | 'refunded';
+  source?: 'quota' | 'points';
+  reason?: 'no_subscription' | 'insufficient_points';
+}
+
+const DECLINED = new Map([
+  ['no_subscription', ['NO_SUBSCRIPTION', 'An active plan is needed to unlock leads']],
+  ['insufficient_points', ['INSUFFICIENT_POINTS', 'Not enough unlocks or points left']],
+]);
+
+const cancelled = () => new LeadError('UNLOCK_CANCELLED', 'This unlock was cancelled; try again');
+
+/** Takes the reservation back: the unlock is kept as `failed` and the slot is free again. */
+async function release(tx: Em, unlock: Pending): Promise<void> {
+  const [row] = await sql(
+    tx,
+    `update lead_unlocks set status = 'failed' where id = ? and status = 'pending' returning id`,
+    [unlock.id],
+  );
+  if (row === undefined) return;
+  await sql(tx, 'update requirements set unlock_count = unlock_count - 1 where id = ?', [
+    unlock.requirementId,
+  ]);
+}
+
+/**
+ * Refunds, then releases. The row stays locked meanwhile, so a late confirmation waits and then
+ * finds it failed. Billing remembers the refund even if it never saw the charge.
+ */
+async function cancel(em: Em, billingUrl: string, unlock: Pending): Promise<void> {
+  await em.transactional(async (tx) => {
+    const [pending] = await sql(
+      tx,
+      `select 1 from lead_unlocks where id = ? and status = 'pending' for update`,
+      [unlock.id],
+    );
+    if (pending === undefined) return;
+    await internalPost(billingUrl, `/internal/charges/${unlock.id}/refund`, {});
+    await release(tx, unlock);
+  });
+}
+
+/** The professional's name for the buyer's message; a message is sent either way. */
+async function accountName(identityUrl: string, accountId: string): Promise<string> {
+  try {
+    const { data } = await internalGet<{ data: { id: string; displayName: string }[] }>(
+      identityUrl,
+      `/internal/accounts?ids=${accountId}`,
+    );
+    return data[0]?.displayName ?? 'A verified property expert';
+  } catch {
+    return 'A verified property expert';
+  }
+}
+
+async function confirm(
+  em: Em,
+  urls: LeadUrls,
+  actor: Actor,
+  unlock: Pending,
+  source: string,
+): Promise<void> {
+  const professionalName = await accountName(urls.identityUrl, unlock.accountId);
+  const lost = await em.transactional(async (tx) => {
+    const [row] = await sql<{ buyerId: string }>(
+      tx,
+      `update lead_unlocks u set status = 'active', charge_source = ?, unlocked_at = now()
+         from requirements r
+        where u.id = ? and u.status = 'pending' and r.id = u.requirement_id
+        returning r.buyer_id as "buyerId"`,
+      [source, unlock.id],
+    );
+    if (row === undefined) {
+      const [current] = await sql<{ status: string }>(
+        tx,
+        'select status from lead_unlocks where id = ?',
+        [unlock.id],
+      );
+      return current?.status !== 'active';
+    }
+    const event: LeadUnlockedPayload = {
+      requirementId: unlock.requirementId,
+      buyerUserId: row.buyerId,
+      accountId: unlock.accountId,
+      professionalName,
+    };
+    await outboxAdd(tx, {
+      exchange: EXCHANGES.lead,
+      routingKey: ROUTING_KEYS.leadUnlocked,
+      producer: actor.service,
+      payload: event,
+    });
+    await audit(tx, EXCHANGES.lead, actor, {
+      action: 'lead.unlocked',
+      targetType: 'requirement',
+      targetId: unlock.requirementId,
+    });
+    return false;
+  });
+  if (lost) {
+    // Released by a parallel request before this charge landed: give the charge back.
+    await internalPost(urls.billingUrl, `/internal/charges/${unlock.id}/refund`, {});
+    throw cancelled();
   }
 }
 
 /**
- * "I'm interested": an approved professional account takes the buyer's contact. A second click
- * returns the same unlock; the cap is the `where` of one update, so a 6th never gets in.
+ * Charges a pending unlock and finishes it. The unlock's id is the charge key, so doing this
+ * again never charges twice. `processing` means billing did not answer: the sweep finishes it.
+ */
+async function settle(
+  em: Em,
+  urls: LeadUrls,
+  actor: Actor,
+  unlock: Pending,
+): Promise<'active' | 'processing'> {
+  let answer: ChargeAnswer;
+  try {
+    const [live] = await sql(em, `select 1 from requirements r where r.id = ? and ${LIVE}`, [
+      unlock.requirementId,
+    ]);
+    if (live === undefined) {
+      await cancel(em, urls.billingUrl, unlock);
+      throw new NotFoundError('Requirement not found');
+    }
+    answer = await internalPost<ChargeAnswer>(urls.billingUrl, '/internal/charges', {
+      idempotencyKey: unlock.id,
+      accountId: unlock.accountId,
+      action: 'lead.unlock',
+      referenceId: unlock.requirementId,
+    });
+  } catch (error) {
+    if (error instanceof UpstreamError) return 'processing';
+    throw error;
+  }
+  if (answer.status === 'applied') {
+    await confirm(em, urls, actor, unlock, answer.source ?? 'quota');
+    return 'active';
+  }
+  await em.transactional(async (tx) => {
+    await release(tx, unlock);
+  });
+  const declined = DECLINED.get(answer.reason ?? '');
+  if (answer.status === 'refunded' || declined === undefined) throw cancelled();
+  throw new LeadError(declined[0] ?? '', declined[1] ?? '', 402);
+}
+
+/** Takes a slot as `pending`. The cap is the `where` of one update, so a 6th never gets in. */
+async function reserve(
+  em: Em,
+  accountId: string,
+  userId: string,
+  id: string,
+): Promise<Pending & { status: string }> {
+  return await em.transactional(async (tx) => {
+    // Unlocks of one lead queue on its row, so a double click can't pass the check below twice.
+    await sql(tx, 'select 1 from requirements where id = ? for update', [id]);
+    const [existing] = await sql<{ id: string; status: string; userId: string }>(
+      tx,
+      `select id, status, user_id as "userId" from lead_unlocks
+        where requirement_id = ? and account_id = ? and status <> 'failed'`,
+      [id, accountId],
+    );
+    if (existing !== undefined) return { ...existing, requirementId: id, accountId };
+    const [taken] = await sql<{ id: string }>(
+      tx,
+      `update requirements r set unlock_count = unlock_count + 1, updated_at = now()
+        where r.id = ? and ${LIVE} and unlock_count < max_unlocks
+       returning id`,
+      [id],
+    );
+    if (taken === undefined) {
+      const [live] = await sql(tx, `select 1 from requirements r where r.id = ? and ${LIVE}`, [id]);
+      if (live === undefined) throw new NotFoundError('Requirement not found');
+      throw new LeadError('LEAD_FULL', 'This lead is full');
+    }
+    const unlockId = uuidv7();
+    await sql(
+      tx,
+      `insert into lead_unlocks (id, requirement_id, account_id, user_id, status, unlocked_at)
+       values (?, ?, ?, ?, 'pending', now())`,
+      [unlockId, id, accountId, userId],
+    );
+    return { id: unlockId, status: 'pending', requirementId: id, accountId, userId };
+  });
+}
+
+/**
+ * "I'm interested": an approved professional account pays for the buyer's contact
+ * (architecture §12.3). A second click returns the same unlock.
  */
 export async function unlockRequirement(
   em: Em,
+  urls: LeadUrls,
   caller: LeadCaller,
   actor: Actor,
   id: string,
-): Promise<MyLead> {
+): Promise<MyLead | 'processing'> {
   const accountId = caller.accountId;
   if (accountId === undefined || caller.accountStatus !== 'approved') {
     throw new ForbiddenError('Only an approved professional account can unlock a lead');
   }
-  return await em.transactional(async (tx) => {
-    // Unlocks of one lead queue on its row, so a double click can't pass the check below twice.
-    await sql(tx, 'select 1 from requirements where id = ? for update', [id]);
-    const [existing] = await sql<{ id: string }>(
-      tx,
-      'select id from lead_unlocks where requirement_id = ? and account_id = ?',
-      [id, accountId],
-    );
-    if (existing === undefined) {
-      // PHASE 4: delete this free path and the `lead.unlock.free` setting; charge instead.
-      if (!(await getSetting<boolean>(tx, 'lead.unlock.free'))) {
-        throw new LeadError('UNLOCKS_UNAVAILABLE', 'Plans open soon');
-      }
-      const [taken] = await sql<{ id: string }>(
-        tx,
-        `update requirements r set unlock_count = unlock_count + 1, updated_at = now()
-          where r.id = ? and ${LIVE} and unlock_count < max_unlocks
-         returning id`,
-        [id],
-      );
-      if (taken === undefined) {
-        const [live] = await sql(tx, `select 1 from requirements r where r.id = ? and ${LIVE}`, [
-          id,
-        ]);
-        if (live === undefined) throw new NotFoundError('Requirement not found');
-        throw new LeadError('LEAD_FULL', 'This lead is full');
-      }
-      await sql(
-        tx,
-        `insert into lead_unlocks (id, requirement_id, account_id, user_id, status, charge_source, unlocked_at)
-         values (?, ?, ?, ?, 'active', 'free', now())`,
-        [uuidv7(), id, accountId, caller.userId],
-      );
-      await audit(tx, EXCHANGES.lead, actor, {
-        action: 'lead.unlocked',
-        targetType: 'requirement',
-        targetId: id,
-      });
+  const unlock = await reserve(em, accountId, caller.userId, id);
+  if (unlock.status === 'refunded') {
+    throw new LeadError('LEAD_REFUNDED', 'This lead was refunded to your account');
+  }
+  if (unlock.status === 'pending' && (await settle(em, urls, actor, unlock)) === 'processing') {
+    return 'processing';
+  }
+  const [lead] = (await myLeads(em, accountId, null, id)).data;
+  if (lead === undefined) throw new ConflictError('Unlock could not be read back');
+  return lead;
+}
+
+/**
+ * Every minute: finishes unlocks whose request never did. After 15 minutes without an answer
+ * from billing the charge is refunded and the slot released. Safe on every instance.
+ */
+export async function sweepPendingUnlocks(
+  em: Em,
+  urls: LeadUrls,
+  service: string,
+  onError: (error: unknown) => void = () => undefined,
+): Promise<void> {
+  const rows = await sql<Pending & { old: boolean }>(
+    em,
+    `select id, requirement_id as "requirementId", account_id as "accountId",
+            user_id as "userId", unlocked_at < now() - interval '15 minutes' as old
+       from lead_unlocks where status = 'pending' and unlocked_at < now() - interval '1 minute'
+      order by unlocked_at limit 100`,
+  );
+  for (const unlock of rows) {
+    try {
+      const actor = { service, userId: unlock.userId, ip: null };
+      const outcome = await settle(em, urls, actor, unlock);
+      if (outcome === 'processing' && unlock.old) await cancel(em, urls.billingUrl, unlock);
+    } catch (error) {
+      // A decline or a closed requirement has already released the unlock.
+      if (!(error instanceof LeadError || error instanceof NotFoundError)) onError(error);
     }
-    const [lead] = (await myLeads(tx, accountId, null, id)).data;
-    if (lead === undefined) throw new ConflictError('Unlock could not be read back');
-    return lead;
-  });
+  }
 }
 
 async function myLeads(

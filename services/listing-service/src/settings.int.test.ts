@@ -21,7 +21,7 @@ test('getSetting, after migrate, returns the seeded listing settings', async () 
   const em = orm.em.fork();
 
   expect(await getSetting(em, 'listing.validityDays')).toBe(60);
-  expect(await getSetting(em, 'listing.activation.free')).toBe(true);
+  expect(await getSetting(em, 'listing.owner.activeLimit')).toBe(1);
   expect(await getSetting(em, 'listing.media.maxBytes')).toBe(10485760);
   expect(await getSetting(em, 'listing.media.maxPhotos')).toBe(20);
   expect(await getSetting(em, 'listing.media.maxFloorPlans')).toBe(5);

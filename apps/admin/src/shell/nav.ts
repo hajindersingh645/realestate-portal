@@ -13,6 +13,10 @@ import {
   ShieldCheck,
   Copy,
   House,
+  Files,
+  Package,
+  ReceiptText,
+  Settings2,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,7 +36,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Every section of the admin. Later phases add groups here (Billing). */
+/** Every section of the admin. */
 export const NAV: NavGroup[] = [
   {
     group: 'Leads',
@@ -74,6 +78,39 @@ export const NAV: NavGroup[] = [
         path: PATHS.professionals,
         icon: BadgeCheck,
         permission: 'admin.account.review',
+      },
+    ],
+  },
+  {
+    group: 'Billing',
+    items: [
+      {
+        label: 'Plans and packs',
+        description: 'What is on sale and at what price',
+        path: PATHS.plans,
+        icon: Package,
+        permission: 'admin.billing.manage',
+      },
+      {
+        label: 'Orders',
+        description: 'Every purchase and its status',
+        path: PATHS.orders,
+        icon: ReceiptText,
+        permission: 'admin.billing.manage',
+      },
+      {
+        label: 'Invoices',
+        description: 'GST invoices issued',
+        path: PATHS.invoices,
+        icon: Files,
+        permission: 'admin.billing.manage',
+      },
+      {
+        label: 'Billing settings',
+        description: 'Fees, points, tax, seller and renewal mode',
+        path: PATHS.billingSettings,
+        icon: Settings2,
+        permission: 'admin.billing.manage',
       },
     ],
   },

@@ -19,6 +19,10 @@ export const PATHS = {
   listing: (id: string): string => `/listings/${id}`,
   listingFlags: '/listings/flags',
   content: '/content',
+  plans: '/billing/plans',
+  orders: '/billing/orders',
+  invoices: '/billing/invoices',
+  billingSettings: '/billing/settings',
   categories: '/seo/categories',
   seoPages: '/seo/pages',
 } as const;

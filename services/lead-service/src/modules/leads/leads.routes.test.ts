@@ -85,7 +85,7 @@ test('POST /lead/requirements/:id/unlock, for a professional, passes the account
   const res = await app.inject({ method: 'POST', url: `/lead/requirements/${ID}/unlock`, headers });
 
   expect(res.statusCode).toBe(200);
-  expect(vi.mocked(service.unlockRequirement).mock.calls[0]?.[1]).toMatchObject({
+  expect(vi.mocked(service.unlockRequirement).mock.calls[0]?.[2]).toMatchObject({
     accountId: ID,
     accountStatus: 'approved',
   });
@@ -106,4 +106,14 @@ test('GET /lead/requirements/count, without a token, returns the count; a bad id
 
   expect(ok.json()).toEqual({ count: 1000, more: true });
   expect(bad.statusCode).toBe(400);
+});
+
+test('POST /lead/requirements/:id/unlock, while billing has not answered, returns 202', async () => {
+  vi.mocked(service.unlockRequirement).mockResolvedValue('processing');
+  const { app, headers } = await testApp(['lead.unlock'], { acc: ID, accSt: 'approved' });
+
+  const res = await app.inject({ method: 'POST', url: `/lead/requirements/${ID}/unlock`, headers });
+
+  expect(res.statusCode).toBe(202);
+  expect(res.json()).toEqual({ status: 'processing' });
 });

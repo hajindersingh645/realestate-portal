@@ -21,6 +21,9 @@ import {
   PLOT,
   pro,
   truncateListing,
+  BILLING,
+  billingHandlers,
+  resetBilling,
 } from '../../test/testing.js';
 import {
   createListing,
@@ -32,7 +35,7 @@ import {
   type Seller,
 } from './listings.service.js';
 
-const net = setupServer(...catalogHandlers);
+const net = setupServer(...billingHandlers, ...catalogHandlers);
 let orm: Orm;
 
 beforeAll(async () => {
@@ -42,6 +45,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  resetBilling();
   await truncateListing(orm.em.fork());
 });
 
@@ -109,7 +113,7 @@ test('submit then edit, for a live listing, sends it back to review and records 
   const seller = owner();
   const { id } = await create(seller);
   await withPhoto(id);
-  await submitListing(orm.em.fork(), seller, actor(seller.userId), id);
+  await submitListing(orm.em.fork(), BILLING, seller, actor(seller.userId), id);
   await sql(
     orm.em.fork(),
     "update listings set status = 'live', published_at = now(), expires_at = now() + interval '60 days' where id = ?",
@@ -144,9 +148,9 @@ test('submit and delete, for a listing already under review, return 409; for ano
   const seller = owner();
   const { id } = await create(seller);
   await withPhoto(id);
-  await submitListing(orm.em.fork(), seller, actor(seller.userId), id);
+  await submitListing(orm.em.fork(), BILLING, seller, actor(seller.userId), id);
 
-  await expect(submitListing(orm.em.fork(), seller, actor(), id)).rejects.toBeInstanceOf(
+  await expect(submitListing(orm.em.fork(), BILLING, seller, actor(), id)).rejects.toBeInstanceOf(
     ConflictError,
   );
   await expect(deleteListing(orm.em.fork(), seller, id)).rejects.toBeInstanceOf(ConflictError);
@@ -166,7 +170,7 @@ test('submitListing, for a draft without a photo, returns 409 asking for one', a
   const seller = owner();
   const { id } = await create(seller);
 
-  await expect(submitListing(orm.em.fork(), seller, actor(), id)).rejects.toThrow(
+  await expect(submitListing(orm.em.fork(), BILLING, seller, actor(), id)).rejects.toThrow(
     /at least one photo/,
   );
 });

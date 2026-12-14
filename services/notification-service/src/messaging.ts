@@ -3,12 +3,14 @@ import {
   ROUTING_KEYS,
   type AccountDecisionPayload,
   type OtpRequestedPayload,
+  type LeadUnlockedPayload,
   type ListingDecisionPayload,
   type RequirementDecisionPayload,
   type UserContactPayload,
 } from '@hanu/contracts';
 import { subscribe, type Orm, type RabbitConnection } from '@hanu/service-kit';
 import { handleAccountDecided } from './consumers/account-decided.js';
+import { handleLeadUnlocked } from './consumers/lead-unlocked.js';
 import { handleListingDecided } from './consumers/listing-decided.js';
 import { handleRequirementDecided } from './consumers/requirement-decided.js';
 import { handleOtpRequested } from './consumers/otp-requested.js';
@@ -66,6 +68,15 @@ export async function startMessaging(deps: {
       keys: [ROUTING_KEYS.requirementApproved, ROUTING_KEYS.requirementRejected],
       handler: async (envelope, em) => {
         await handleRequirementDecided(em, deps.sms, deps.locale, envelope);
+      },
+    }),
+    await subscribe<LeadUnlockedPayload>({
+      ...common,
+      exchange: EXCHANGES.lead,
+      queue: 'notification-service.lead.unlocked',
+      keys: [ROUTING_KEYS.leadUnlocked],
+      handler: async (envelope, em) => {
+        await handleLeadUnlocked(em, deps.sms, deps.locale, envelope);
       },
     }),
     await subscribe<ListingDecisionPayload>({

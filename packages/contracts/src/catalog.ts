@@ -10,6 +10,7 @@ export const LOOKUP_GROUPS = [
   'amenity',
   'specialisation',
   'area_unit',
+  'lost_reason',
 ] as const;
 export type LookupGroup = (typeof LOOKUP_GROUPS)[number];
 

@@ -1,5 +1,5 @@
 import { api } from '@hanu/web-kit';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MyRequirement } from '../requirements/requirements-api';
 
 export type MyLead = Pick<
@@ -24,5 +24,38 @@ export function useMyLeads() {
   return useQuery({
     queryKey: ['leads', 'mine'],
     queryFn: () => api<{ data: MyLead[] }>('/lead/my-leads'),
+  });
+}
+
+export interface LeadTimeline {
+  unlockId: string;
+  stage: string;
+  events: {
+    stage: string;
+    lostReasonCode: string | null;
+    note: string | null;
+    createdAt: string;
+  }[];
+  notes: { id: string; body: string; createdAt: string }[];
+}
+
+const timelineKey = (unlockId: string) => ['leads', unlockId];
+
+export function useLead(unlockId: string) {
+  return useQuery({
+    queryKey: timelineKey(unlockId),
+    queryFn: () => api<LeadTimeline>(`/lead/my-leads/${unlockId}`),
+  });
+}
+
+/** `stage` moves the lead on; `notes` adds a private note. Both answer the new timeline. */
+export function useLeadChange(unlockId: string, kind: 'stage' | 'notes') {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: object) =>
+      api<LeadTimeline>(`/lead/my-leads/${unlockId}/${kind}`, { method: 'POST', body }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(timelineKey(unlockId), saved);
+    },
   });
 }

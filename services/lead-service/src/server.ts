@@ -3,6 +3,7 @@ import { assertExchanges, connectRabbit } from '@hanu/service-kit';
 import { buildApp } from './app.js';
 import { config } from './config.js';
 import { startMessaging } from './messaging.js';
+import { sweepPendingUnlocks } from './modules/leads/index.js';
 import { expireRequirements } from './modules/moderation/index.js';
 import { createLeadOrm } from './orm.js';
 
@@ -22,6 +23,7 @@ await assertExchanges(connection, [EXCHANGES.lead, EXCHANGES.identity]);
 const messaging = await startMessaging({
   orm,
   connection,
+  serviceName: config.serviceName,
   onError: (error) => {
     app.log.error({ err: error }, 'messaging error');
   },
@@ -40,6 +42,24 @@ async function expire(): Promise<void> {
 void expire();
 const expiryTimer = setInterval(() => void expire(), 60 * 60 * 1000);
 
+// Every minute: unlocks whose charge was never confirmed.
+async function sweep(): Promise<void> {
+  const onError = (error: unknown) => {
+    app.log.error({ err: error }, 'unlock sweep failed');
+  };
+  try {
+    await sweepPendingUnlocks(
+      orm.em.fork(),
+      { billingUrl: config.billingInternalUrl, identityUrl: config.identityInternalUrl },
+      config.serviceName,
+      onError,
+    );
+  } catch (error) {
+    onError(error);
+  }
+}
+const sweepTimer = setInterval(() => void sweep(), 60 * 1000);
+
 await app.listen({ port: config.port, host: '0.0.0.0' });
 
 async function shutdown(signal: string): Promise<void> {
@@ -47,6 +67,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   app.log.info({ signal }, 'shutting down');
   clearInterval(expiryTimer);
+  clearInterval(sweepTimer);
   await app.close();
   await messaging.stop();
   await connection.close();

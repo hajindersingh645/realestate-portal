@@ -1,4 +1,4 @@
-import { api, Button, ConfirmDialog, FormError, PageHeader } from '@hanu/web-kit';
+import { api, ApiError, Button, ConfirmDialog, FormError, PageHeader } from '@hanu/web-kit';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
@@ -14,6 +14,10 @@ const LINK =
   'inline-flex items-center rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white hover:bg-accent-hover';
 const EDITABLE = new Set(['draft', 'rejected', 'pending_review', 'live', 'expired']);
 const SUBMITTABLE = new Set(['draft', 'rejected']);
+const SLOT_ERRORS = {
+  NO_SUBSCRIPTION: 'You need an active plan to list a property.',
+  INSUFFICIENT_POINTS: 'Your plan’s listings are all in use and you do not have enough points.',
+};
 
 export function ListingDetailPage() {
   const { id = '' } = useParams();
@@ -77,7 +81,12 @@ export function ListingDetailPage() {
           <span>Live until {new Date(l.expiresAt).toLocaleDateString(locale)}</span>
         )}
       </div>
-      <FormError error={action.error} />
+      <FormError error={action.error} messages={SLOT_ERRORS} />
+      {action.error instanceof ApiError && action.error.status === 402 ? (
+        <Link to={PATHS.billing} className="text-sm font-medium text-accent hover:underline">
+          Go to Billing
+        </Link>
+      ) : null}
       {l.status === 'rejected' ? (
         <p className="max-w-2xl rounded-lg border border-red-200 bg-red-50 p-4 text-sm">
           Not approved. Reason: <span className="font-medium">{l.rejectReason}</span>. Edit it, then

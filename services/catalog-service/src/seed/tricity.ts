@@ -180,6 +180,14 @@ export const TRICITY_SEED = {
       ['3_6_months', '3–6 months'],
       ['6_plus_months', '6+ months'],
     ]),
+    ...numbered('lost_reason', [
+      ['not_reachable', 'Could not reach the buyer'],
+      ['budget_mismatch', 'Budget did not match'],
+      ['no_suitable_property', 'No suitable property'],
+      ['bought_elsewhere', 'Bought or rented elsewhere'],
+      ['not_interested', 'No longer interested'],
+      ['other', 'Other'],
+    ]),
     ...numbered('area_unit', [
       ['sqft', 'sq ft'],
       ['sq_yd', 'sq yd'],

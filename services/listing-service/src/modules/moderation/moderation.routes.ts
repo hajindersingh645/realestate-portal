@@ -31,13 +31,20 @@ import {
   resolveFlag,
 } from './moderation.service.js';
 
-const ERRORS = { 400: ErrorBody, 401: ErrorBody, 403: ErrorBody, 404: ErrorBody, 409: ErrorBody };
+const ERRORS = {
+  400: ErrorBody,
+  401: ErrorBody,
+  403: ErrorBody,
+  402: ErrorBody,
+  404: ErrorBody,
+  409: ErrorBody,
+};
 const MODERATE = { permission: 'admin.listing.moderate' };
 
 /** Staff review of listings and duplicate flags, and the seller's refresh of an expired listing. */
 export function registerModerationRoutes(
   app: App,
-  deps: { orm: Orm; serviceName: string; blob: BlobStore },
+  deps: { orm: Orm; serviceName: string; blob: BlobStore; billingUrl: string },
 ): void {
   const em = () => deps.orm.em.fork();
 
@@ -75,6 +82,7 @@ export function registerModerationRoutes(
       await decideListing(
         em(),
         deps.blob,
+        deps.billingUrl,
         actorOf(request, deps.serviceName),
         request.params.id,
         request.body.action,
@@ -131,6 +139,7 @@ export function registerModerationRoutes(
       return await refreshListing(
         em(),
         deps.blob,
+        deps.billingUrl,
         request.auth,
         actorOf(request, deps.serviceName),
         request.params.id,

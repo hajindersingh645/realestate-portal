@@ -17,7 +17,9 @@ import { ListingStatusBadge } from './ListingStatusBadge';
 
 const ERRORS = {
   CONFLICT: 'Someone already decided this listing. Reload to see it.',
-  ACTIVATIONS_UNAVAILABLE: 'Listing activations are switched off (listing.activation.free).',
+  NO_SUBSCRIPTION: 'The seller has no active plan, so this listing cannot go live yet.',
+  INSUFFICIENT_POINTS: 'The seller has no free plan slot and not enough points.',
+  OWNER_LIMIT: 'This owner already has the number of live listings allowed.',
 };
 
 /** One listing with its private photos, for staff to check and decide. */

@@ -1,3 +1,4 @@
+import { releaseCharge } from '../billing/index.js';
 import {
   EXCHANGES,
   LISTING_STATUSES,
@@ -168,6 +169,7 @@ export async function getListingForStaff(em: Em, id: string): Promise<StaffListi
 export async function decideListing(
   em: Em,
   blob: BlobStore,
+  billingUrl: string,
   actor: Actor,
   id: string,
   action: ListingDecision,
@@ -177,10 +179,11 @@ export async function decideListing(
   if (move === undefined) throw new ValidationError('body/action Unknown action');
   const why = action === 'approve' ? null : (reason?.trim() ?? '');
   if (why !== null && why.length < 3) throw new ValidationError('body/reason Give a reason');
+  let unusedKey: string | undefined;
   await em.transactional(async (tx) => {
     const [row] =
       move.to === 'live'
-        ? await activatedRow(tx, id, move.from)
+        ? await activatedRow(tx, billingUrl, id, move.from, (key) => (unusedKey = key))
         : await sql<{ from: string; createdBy: string }>(
             tx,
             `update listings l set status = ?, updated_at = now() from listings old
@@ -221,21 +224,25 @@ export async function decideListing(
       });
     }
   });
+  if (unusedKey !== undefined) await releaseCharge(billingUrl, unusedKey);
   await syncPublication(em, blob, id);
   return await getListingForStaff(em, id);
 }
 
 async function activatedRow(
   tx: Em,
+  billingUrl: string,
   id: string,
   from: string[],
+  keep: (unusedKey: string | undefined) => void,
 ): Promise<{ from: string; createdBy: string }[]> {
-  const previous = await activate(tx, id, from);
-  if (previous === undefined) return [];
+  const done = await activate(tx, billingUrl, id, from);
+  if (done === undefined) return [];
+  keep(done.unusedKey);
   return await sql<{ from: string; createdBy: string }>(
     tx,
     'select ? as from, created_by as "createdBy" from listings where id = ?',
-    [previous, id],
+    [done.from, id],
   );
 }
 
@@ -243,6 +250,7 @@ async function activatedRow(
 export async function refreshListing(
   em: Em,
   blob: BlobStore,
+  billingUrl: string,
   seller: Seller,
   actor: Actor,
   id: string,
@@ -251,6 +259,7 @@ export async function refreshListing(
     seller.accountId === undefined
       ? ['account_id is null and created_by = ?', seller.userId]
       : ['account_id = ?', seller.accountId];
+  let unusedKey: string | undefined;
   await em.transactional(async (tx) => {
     const [row] = await sql<{ status: string }>(
       tx,
@@ -260,9 +269,10 @@ export async function refreshListing(
     if (row === undefined) throw new NotFoundError('Listing not found');
     if (row.status !== 'expired')
       throw new ConflictError('Only an expired listing can be refreshed');
-    await activate(tx, id, ['expired']);
+    unusedKey = (await activate(tx, billingUrl, id, ['expired']))?.unusedKey;
     await recordTransition(tx, actor.userId, id, 'expired', 'live', null);
   });
+  if (unusedKey !== undefined) await releaseCharge(billingUrl, unusedKey);
   await syncPublication(em, blob, id);
   return await getMyListing(em, seller, id);
 }

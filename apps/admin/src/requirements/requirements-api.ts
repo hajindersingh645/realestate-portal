@@ -78,6 +78,28 @@ export function useRequirement(id: string) {
   });
 }
 
+export interface RequirementLead {
+  unlockId: string;
+  accountName: string | null;
+  unlockedAt: string;
+  stage: string;
+  events: {
+    stage: string;
+    lostReasonCode: string | null;
+    note: string | null;
+    createdAt: string;
+  }[];
+}
+
+/** Who unlocked the buyer, and how far each has got. */
+export function useRequirementLeads(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, id, 'leads'],
+    queryFn: () => api<{ data: RequirementLead[] }>(`${BASE}/${id}/leads`),
+    enabled,
+  });
+}
+
 export function useRequirementDecision(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

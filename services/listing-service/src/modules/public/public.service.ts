@@ -9,6 +9,7 @@ import {
   type BlobStore,
   type Em,
 } from '@hanu/service-kit';
+import { entitlements } from '../billing/index.js';
 
 const PAGE = 50;
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
@@ -137,17 +138,22 @@ export interface PublicListing extends PublicCard {
   photos: { url: string; kind: string }[];
   /** `slug` and `displayName` are null for owners, and when identity cannot be reached. */
   seller: { kind: 'account' | 'owner'; slug: string | null; displayName: string | null };
+  /** False hides the enquiry form: the seller's plan lapsed, or billing cannot be asked. */
+  enquiries: boolean;
 }
 
 export async function getPublicListing(
   em: Em,
   blob: BlobStore,
   identityUrl: string,
+  billingUrl: string,
   slug: string,
 ): Promise<PublicListing> {
   const [row] = await sql<
     CardRow &
-      Omit<PublicListing, keyof PublicCard | 'photos' | 'seller'> & { accountId: string | null }
+      Omit<PublicListing, keyof PublicCard | 'photos' | 'seller' | 'enquiries'> & {
+        accountId: string | null;
+      }
   >(
     em,
     `select ${CARD}, l.description, l.project_name as "projectName", l.address, l.attributes,
@@ -169,7 +175,16 @@ export async function getPublicListing(
     coverUrl: cover === null ? null : blob.publicUrl(cover),
     photos: media.map((m) => ({ url: blob.publicUrl(m.name), kind: m.kind })),
     seller: await sellerOf(identityUrl, accountId),
+    enquiries: accountId === null || (await takesEnquiries(billingUrl, accountId)),
   };
+}
+
+async function takesEnquiries(billingUrl: string, accountId: string): Promise<boolean> {
+  try {
+    return (await entitlements(billingUrl, accountId)).subscribed;
+  } catch {
+    return false;
+  }
 }
 
 async function sellerOf(

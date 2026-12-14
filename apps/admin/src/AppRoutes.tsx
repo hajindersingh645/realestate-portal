@@ -1,5 +1,9 @@
 import { NotFoundPage, RequireSession } from '@hanu/web-kit';
 import { Route, Routes } from 'react-router';
+import { InvoicesPage } from './billing/InvoicesPage';
+import { OrdersPage } from './billing/OrdersPage';
+import { PlansPage } from './billing/PlansPage';
+import { SettingsPage } from './billing/SettingsPage';
 import { ContentPage } from './content/ContentPage';
 import { ProfessionalDetailPage } from './professionals/ProfessionalDetailPage';
 import { ProfessionalsPage } from './professionals/ProfessionalsPage';
@@ -49,6 +53,10 @@ export function AppRoutes() {
           <Route path={PATHS.listingFlags} element={<ListingFlagsPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path={PATHS.content} element={<ContentPage />} />
+          <Route path={PATHS.plans} element={<PlansPage />} />
+          <Route path={PATHS.orders} element={<OrdersPage />} />
+          <Route path={PATHS.invoices} element={<InvoicesPage />} />
+          <Route path={PATHS.billingSettings} element={<SettingsPage />} />
           <Route path={PATHS.categories} element={<CategoriesPage />} />
           <Route path={PATHS.seoPages} element={<SeoPagesPage />} />
         </Route>

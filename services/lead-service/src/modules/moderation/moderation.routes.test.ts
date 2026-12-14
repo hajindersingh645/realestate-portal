@@ -63,3 +63,16 @@ test('POST /lead/admin/requirements/:id/decision, with an unknown action, return
 
   expect(res.statusCode).toBe(400);
 });
+
+test('GET /internal/requirements/:id, without a token, answers buyer and status only', async () => {
+  vi.mocked(service.requirementForBilling).mockResolvedValue({
+    buyerId: ID,
+    status: 'pending_payment',
+    phone: 'x',
+  } as Awaited<ReturnType<typeof service.requirementForBilling>>);
+  const { app } = await testApp([]);
+
+  const res = await app.inject({ method: 'GET', url: `/internal/requirements/${ID}` });
+
+  expect(res.json()).toEqual({ buyerId: ID, status: 'pending_payment' });
+});

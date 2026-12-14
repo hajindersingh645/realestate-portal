@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { CheckoutDialog } from '../billing/CheckoutDialog';
 import { requirementPath } from '../paths';
 import { RequirementFacts } from './RequirementFacts';
 import { REQUIREMENTS_KEY, useMyRequirement, type MyRequirement } from './requirements-api';
@@ -17,6 +18,7 @@ export function RequirementDetailPage() {
   const { id = '' } = useParams();
   const requirement = useMyRequirement(id);
   const [closing, setClosing] = useState(false);
+  const [paying, setPaying] = useState(false);
   const queryClient = useQueryClient();
   const close = useMutation({
     mutationFn: () => api<MyRequirement>(`/lead/requirements/mine/${id}/close`, { method: 'POST' }),
@@ -65,9 +67,16 @@ export function RequirementDetailPage() {
         </div>
       ) : null}
       {r.status === 'pending_payment' ? (
-        <p className="max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-          Approved. Payment opens soon; your requirement goes live once it does.
-        </p>
+        <div className="flex max-w-2xl flex-col items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+          <p>Approved. Pay the posting fee and it goes live.</p>
+          <Button
+            onClick={() => {
+              setPaying(true);
+            }}
+          >
+            Pay fee
+          </Button>
+        </div>
       ) : null}
       {r.status === 'pending_review' ? (
         <p className="max-w-2xl text-sm text-zinc-600">Staff are checking your requirement.</p>
@@ -78,6 +87,16 @@ export function RequirementDetailPage() {
           requirementId={r.id}
           unlockCount={r.unlockCount}
           maxUnlocks={r.maxUnlocks}
+        />
+      ) : null}
+      {paying ? (
+        <CheckoutDialog
+          purchase={{ type: 'requirement_fee', requirementId: r.id }}
+          title="Pay the posting fee"
+          onClose={() => {
+            setPaying(false);
+            void queryClient.invalidateQueries({ queryKey: REQUIREMENTS_KEY });
+          }}
         />
       ) : null}
       <ConfirmDialog

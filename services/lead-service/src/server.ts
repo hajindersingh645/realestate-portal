@@ -3,6 +3,7 @@ import { assertExchanges, connectRabbit } from '@hanu/service-kit';
 import { buildApp } from './app.js';
 import { config } from './config.js';
 import { startMessaging } from './messaging.js';
+import { refundApprovedDisputes } from './modules/disputes/index.js';
 import { sweepPendingUnlocks } from './modules/leads/index.js';
 import { expireRequirements } from './modules/moderation/index.js';
 import { createLeadOrm } from './orm.js';
@@ -42,10 +43,10 @@ async function expire(): Promise<void> {
 void expire();
 const expiryTimer = setInterval(() => void expire(), 60 * 60 * 1000);
 
-// Every minute: unlocks whose charge was never confirmed.
+// Every minute: unlocks whose charge was never confirmed, and refunds of approved disputes.
 async function sweep(): Promise<void> {
   const onError = (error: unknown) => {
-    app.log.error({ err: error }, 'unlock sweep failed');
+    app.log.error({ err: error }, 'unlock sweep or dispute refund failed');
   };
   try {
     await sweepPendingUnlocks(
@@ -54,6 +55,8 @@ async function sweep(): Promise<void> {
       config.serviceName,
       onError,
     );
+    // Approved disputes whose lead has not been refunded yet.
+    await refundApprovedDisputes(orm.em.fork(), config.billingInternalUrl, onError);
   } catch (error) {
     onError(error);
   }

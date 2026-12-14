@@ -30,11 +30,15 @@ const get = async (group: string) => {
 };
 
 test('GET /internal/lookups, for a known group, returns its codes without a token', async () => {
-  vi.mocked(service.lookupStates).mockResolvedValue([{ code: 'budget', isActive: true }]);
+  vi.mocked(service.lookupStates).mockResolvedValue([
+    { code: 'budget', label: 'Budget', isActive: true, meta: null },
+  ]);
 
   const res = await get('lost_reason');
 
-  expect(res.json()).toEqual({ data: [{ code: 'budget', isActive: true }] });
+  expect(res.json()).toEqual({
+    data: [{ code: 'budget', label: 'Budget', isActive: true, meta: null }],
+  });
 });
 
 test('GET /internal/lookups, for an unknown group, returns 400', async () => {
@@ -42,4 +46,18 @@ test('GET /internal/lookups, for an unknown group, returns 400', async () => {
 
   expect(res.statusCode).toBe(400);
   expect(service.lookupStates).not.toHaveBeenCalled();
+});
+
+test('GET /internal/lookups, for dispute_outcome, returns each code with its label and meta', async () => {
+  const outcome = {
+    code: 'wrong_number',
+    label: 'Wrong number',
+    isActive: true,
+    meta: { refund: true, markFake: true },
+  };
+  vi.mocked(service.lookupStates).mockResolvedValue([outcome]);
+
+  const res = await get('dispute_outcome');
+
+  expect(res.json()).toEqual({ data: [outcome] });
 });

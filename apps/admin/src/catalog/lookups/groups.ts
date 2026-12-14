@@ -12,4 +12,7 @@ export const GROUP_LABELS = new Map<LookupGroup, string>([
   ['amenity', 'Amenities'],
   ['specialisation', 'Specialisations'],
   ['area_unit', 'Area units'],
+  ['dispute_reason', 'Dispute reason'],
+  ['dispute_action', 'Dispute investigation step'],
+  ['dispute_outcome', 'Dispute outcome'],
 ]);

@@ -37,7 +37,11 @@ export function buildApp(deps: { orm: Orm; config: LeadConfig }): App {
     identityUrl: deps.config.identityInternalUrl,
     catalogUrl: deps.config.catalogInternalUrl,
   });
-  registerDisputeRoutes(app, { orm: deps.orm, catalogUrl: deps.config.catalogInternalUrl });
+  registerDisputeRoutes(app, {
+    orm: deps.orm,
+    catalogUrl: deps.config.catalogInternalUrl,
+    serviceName: deps.config.serviceName,
+  });
   registerModerationRoutes(app, {
     orm: deps.orm,
     serviceName: deps.config.serviceName,
